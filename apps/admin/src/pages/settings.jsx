@@ -7,18 +7,34 @@ import { Input } from '@/components/ui/input';
 import { Moon, Sun } from 'lucide-react';
 
 export default function SettingsPage() {
-    const [darkMode, setDarkMode] = useState(
-        document.documentElement.classList.contains('dark')
-    );
-    const [emailNotifs, setEmailNotifs] = useState(true);
-    const [maintenanceMode, setMaintenanceMode] = useState(false);
+    const [settings, setSettings] = useState({
+        maintenance_mode: false,
+        email_notifications: true
+    });
+    const [loading, setLoading] = useState(true);
 
-    const toggleTheme = (checked) => {
-        setDarkMode(checked);
-        if (checked) {
-            document.documentElement.classList.add('dark');
-        } else {
-            document.documentElement.classList.remove('dark');
+    const fetchSettings = async () => {
+        try {
+            const response = await api.get('/admin/settings');
+            setSettings(response.data.data);
+        } catch (error) {
+            console.error('Error fetching settings:', error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchSettings();
+    }, []);
+
+    const updateSetting = async (key, value) => {
+        try {
+            await api.patch('/admin/settings', { [key]: value });
+            setSettings(prev => ({ ...prev, [key]: value }));
+            toast.success("Settings updated");
+        } catch (error) {
+            toast.error("Failed to update settings");
         }
     };
 
@@ -45,14 +61,12 @@ export default function SettingsPage() {
                     <CardContent className="space-y-4">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center space-x-2">
-                                {darkMode ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-                                <Label htmlFor="dark-mode">Dark Mode</Label>
+                                <Sun className="h-4 w-4" />
+                                <Label htmlFor="dark-mode">Theme Settings</Label>
                             </div>
-                            <Switch
-                                id="dark-mode"
-                                checked={darkMode}
-                                onCheckedChange={toggleTheme}
-                            />
+                            <Button variant="outline" size="sm" onClick={() => document.documentElement.classList.toggle('dark')}>
+                                Toggle Dark/Light
+                            </Button>
                         </div>
                     </CardContent>
                 </Card>
@@ -67,16 +81,18 @@ export default function SettingsPage() {
                             <Label htmlFor="maintenance">Maintenance Mode</Label>
                             <Switch
                                 id="maintenance"
-                                checked={maintenanceMode}
-                                onCheckedChange={setMaintenanceMode}
+                                checked={settings.maintenance_mode}
+                                onCheckedChange={(checked) => updateSetting('maintenance_mode', checked)}
+                                disabled={loading}
                             />
                         </div>
                         <div className="flex items-center justify-between">
                             <Label htmlFor="email-notifs">Email Notifications</Label>
                             <Switch
                                 id="email-notifs"
-                                checked={emailNotifs}
-                                onCheckedChange={setEmailNotifs}
+                                checked={settings.email_notifications}
+                                onCheckedChange={(checked) => updateSetting('email_notifications', checked)}
+                                disabled={loading}
                             />
                         </div>
                     </CardContent>

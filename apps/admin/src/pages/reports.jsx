@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { io } from 'socket.io-client';
+import { toast } from 'sonner';
 import * as contentService from '@/services/contentService';
 import { useRefreshOnFocus } from '@/hooks/useRefreshOnFocus';
 import {
@@ -40,6 +42,32 @@ export default function ReportsPage() {
     }, [fetchReports]);
 
     useRefreshOnFocus(fetchReports);
+
+    // Real-time Event Listener for Reports
+    useEffect(() => {
+        const token = localStorage.getItem('adminToken');
+        if (!token) return;
+
+        const socket = io('http://localhost:3013', {
+            auth: { token }
+        });
+
+        socket.on('connect', () => {
+            console.log('Connected to socket server for Reports real-time updates');
+            socket.emit('join_admin_dashboard');
+        });
+
+        socket.on('admin_dashboard_update', (event) => {
+            if (event.type === 'REPORT_SUBMITTED') {
+                toast.warning(`New report submitted: ${event.report?.reason || 'No reason specified'}`);
+                fetchReports(); // automatically pull the new report
+            }
+        });
+
+        return () => {
+            socket.disconnect();
+        };
+    }, [fetchReports]);
 
     const handleStatusUpdate = async (id, status) => {
         setReports((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));

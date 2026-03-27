@@ -1,4 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { io } from 'socket.io-client';
+import { toast } from 'sonner';
 import * as userService from '@/services/userService';
 import { useRefreshOnFocus } from '@/hooks/useRefreshOnFocus';
 import {
@@ -28,7 +30,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { MoreHorizontal, Shield, Ban, CheckCircle, Search, Eye, Trash2, RefreshCw } from 'lucide-react';
+import { MoreHorizontal, Shield, Ban, CheckCircle, Search, Eye, Trash2, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 export default function UsersPage() {
@@ -37,26 +39,76 @@ export default function UsersPage() {
     const [search, setSearch] = useState('');
     const [selectedUser, setSelectedUser] = useState(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [limit, setLimit] = useState(10);
+    const [totalUsers, setTotalUsers] = useState(0);
 
     const fetchUsers = useCallback(async () => {
         setLoading(true);
         try {
-            const data = await userService.getUsers(1, 10, search);
-            const usersList = Array.isArray(data) ? data : data?.users ?? data?.data ?? [];
+            const data = await userService.getUsers(currentPage, limit, search);
+            const rawData = data?.data ?? data;
+            const usersList = rawData?.users ?? [];
+            const pagination = rawData?.pagination;
+            
+            if (pagination) {
+                setTotalPages(pagination.totalPages || 1);
+                setTotalUsers(pagination.totalUsers || 0);
+            }
+            
             setUsers(usersList);
         } catch (error) {
             console.error(error);
         } finally {
             setLoading(false);
         }
+    }, [search, currentPage]);
+
+    useEffect(() => {
+        setCurrentPage(1);
     }, [search]);
 
     useEffect(() => {
         const timer = setTimeout(fetchUsers, 300);
         return () => clearTimeout(timer);
-    }, [fetchUsers]);
+    }, [fetchUsers, limit]);
 
     useRefreshOnFocus(fetchUsers);
+
+    // Real-time Activity Tracking
+    useEffect(() => {
+        const token = localStorage.getItem('adminToken');
+        if (!token) return;
+
+        const socket = io('http://localhost:3013', {
+            auth: { token }
+        });
+
+        socket.on('connect', () => {
+            console.log('Users panel connected to real-time events');
+            socket.emit('join_admin_dashboard');
+        });
+
+        socket.on('admin_dashboard_update', (event) => {
+            if (event.type === 'USER_REGISTERED') {
+                const name = event.user?.name || event.user?.email || 'A user';
+                toast.success(`New User Registration: ${name}`);
+                
+                // Refresh list if on first page
+                setCurrentPage(prev => {
+                    if (prev === 1) {
+                        fetchUsers();
+                    }
+                    return prev;
+                });
+            }
+        });
+
+        return () => {
+            socket.disconnect();
+        };
+    }, []);
 
     const handleAction = async (userId, action, value) => {
         try {
@@ -240,6 +292,78 @@ export default function UsersPage() {
                     </TableBody>
                 </Table>
             </div>
+
+            {/* Pagination Controls */}
+            {!loading && totalPages > 0 && (
+                <div className="flex flex-col sm:flex-row items-center justify-between px-4 py-4 border-t bg-muted/20 rounded-xl glass-card mt-4 gap-4">
+                    <div className="flex flex-col sm:flex-row items-center gap-4 text-sm text-muted-foreground w-full sm:w-auto">
+                        <div>
+                            Page <span className="font-medium text-foreground">{currentPage}</span> of <span className="font-medium text-foreground">{totalPages}</span>
+                            <span className="mx-2">({totalUsers} total users)</span>
+                        </div>
+                        
+                        <div className="flex items-center gap-2">
+                            <span>Show:</span>
+                            <select 
+                                className="bg-background border border-border rounded px-2 py-1 text-xs focus:ring-1 focus:ring-primary outline-none"
+                                value={limit}
+                                onChange={(e) => {
+                                    setLimit(parseInt(e.target.value));
+                                    setCurrentPage(1);
+                                }}
+                            >
+                                <option value="10">10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div className="flex items-center space-x-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                            disabled={currentPage === 1}
+                        >
+                            <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+                        </Button>
+                        
+                        {/* Page Numbers */}
+                        <div className="hidden md:flex items-center space-x-1">
+                            {[...Array(Math.min(5, totalPages))].map((_, i) => {
+                                let pageNum;
+                                if (totalPages <= 5) pageNum = i + 1;
+                                else if (currentPage <= 3) pageNum = i + 1;
+                                else if (currentPage >= totalPages - 2) pageNum = totalPages - 4 + i;
+                                else pageNum = currentPage - 2 + i;
+                                
+                                return (
+                                    <Button
+                                        key={pageNum}
+                                        variant={currentPage === pageNum ? "default" : "outline"}
+                                        size="sm"
+                                        className="w-9"
+                                        onClick={() => setCurrentPage(pageNum)}
+                                    >
+                                        {pageNum}
+                                    </Button>
+                                );
+                            })}
+                        </div>
+
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                            disabled={currentPage === totalPages}
+                        >
+                            Next <ChevronRight className="h-4 w-4 ml-1" />
+                        </Button>
+                    </div>
+                </div>
+            )}
 
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
                 <DialogContent className="sm:max-w-[425px]">

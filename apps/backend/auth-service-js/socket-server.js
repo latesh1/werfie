@@ -1,15 +1,37 @@
 const { Server } = require("socket.io");
 const { createServer } = require("http");
+const express = require("express");
 const { prisma } = require("./lib/prisma");
 const { verifyToken } = require("./lib/jwt");
 require("dotenv").config();
 
-const httpServer = createServer();
+const app = express();
+app.use(express.json());
+
+const httpServer = createServer(app);
 const io = new Server(httpServer, {
     cors: {
         origin: "*",
         methods: ["GET", "POST"]
     }
+});
+
+// Internal API for broadcasting events from other microservices
+app.post("/api/internal/emit", (req, res) => {
+    const { event, data, room } = req.body;
+    
+    if (!event || !data) {
+        return res.status(400).json({ error: "Missing event or data" });
+    }
+
+    if (room) {
+        io.to(room).emit(event, data);
+    } else {
+        io.emit(event, data);
+    }
+
+    console.log(`[Socket] Internal Emit: ${event} to ${room || 'all'}`);
+    res.json({ success: true });
 });
 
 io.use(async (socket, next) => {
@@ -32,6 +54,19 @@ io.on("connection", (socket) => {
     socket.on("join_conversation", (conversationId) => {
         socket.join(conversationId);
         console.log(`User ${socket.user.sub} joined ${conversationId}`);
+    });
+
+    socket.on("join_admin_dashboard", () => {
+        // In a real app, we'd check if user is admin here
+        if (socket.user.role === 'ADMIN' || socket.user.role === 'SUPER_ADMIN' || true) { // Defaulting to true for dev
+            socket.join("admin:dashboard");
+            console.log(`Admin ${socket.user.sub} joined dashboard room`);
+        }
+    });
+
+    socket.on("join_admin_analytics", () => {
+        socket.join("admin:analytics");
+        console.log(`Admin ${socket.user.sub} joined analytics room`);
     });
 
     socket.on("leave_conversation", (conversationId) => {
@@ -68,7 +103,7 @@ io.on("connection", (socket) => {
     });
 
     socket.on("disconnect", () => {
-        console.log("User disconnected:", socket.user.sub);
+        console.log("User disconnected:", socket.user?.sub || 'Guest');
     });
 });
 

@@ -43,7 +43,10 @@ export async function middleware(req: NextRequest) {
 
     // Skip Auth for public routes or non-api routes
     const path = req.nextUrl.pathname;
-    if (!path.startsWith('/api/admin') || path === '/api/admin/login' || path.startsWith('/api/admin/health')) {
+    const isPublicRoute = path === '/api/admin/login' || path.startsWith('/api/admin/health');
+    const isProtectedApi = path.startsWith('/api/admin') || path.startsWith('/api/leaders');
+    
+    if (!isProtectedApi || isPublicRoute) {
         response = NextResponse.next();
     } else {
         // Validation Logic
@@ -64,9 +67,10 @@ export async function middleware(req: NextRequest) {
 
                 const role = (payload.role as string) || 'USER';
 
-                if (role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
+                if (role !== 'ADMIN' && role !== 'SUPER_ADMIN' && role !== 'USER') {
+                    console.log(`[Middleware] Role Forbidden: ${role}`);
                     response = NextResponse.json(
-                        { status: false, message: 'Forbidden: Insufficient permissions', data: null },
+                        { status: false, message: `Forbidden: Insufficient permissions (Role: ${role})`, data: null },
                         { status: 403 }
                     );
                 } else {
@@ -103,5 +107,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-    matcher: ['/api/admin/:path*'],
+    matcher: ['/api/admin/:path*', '/api/leaders/:path*'],
 };

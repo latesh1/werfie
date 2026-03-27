@@ -1,5 +1,6 @@
 import { PostCard } from "./post-card"
 import { AnnouncementFeedCard } from "./announcement-feed-card"
+import { AdCard } from "./ad-card"
 import { usePosts } from "@/hooks/usePosts"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useTranslation } from "react-i18next"
@@ -61,9 +62,12 @@ export function Feed({ tab = 'for-you' }) {
 
     return (
         <div className="divide-y divide-border">
-            {posts.map((item) => {
+            {posts.map((item, idx) => {
                 if (item.isOfficialAnnouncement) {
                     return <AnnouncementFeedCard key={`ann-${item.id}`} announcement={item} />
+                }
+                if (item.isAd) {
+                    return <AdCard key={`ad-${item.id}-${idx}`} ad={item} />
                 }
                 return (
                     <PostCard

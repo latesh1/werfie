@@ -15,9 +15,36 @@ exports.createLeader = async (req, res) => {
             verifiedStatus
         } = req.body;
 
-        // Check if institution exists
+        let finalInstitutionId = institutionId;
+        const userId = req.headers['x-user-id'] || (req.user && (req.user.userId || req.user.id));
+
+        // If no institutionId provided, try to find or create one for the logged-in user
+        if (!finalInstitutionId && userId) {
+            let userInst = await prisma.institutionalProfile.findUnique({ where: { userId } });
+            
+            if (!userInst) {
+                userInst = await prisma.institutionalProfile.create({
+                    data: {
+                        userId,
+                        institutionName: `${leaderName || 'Leader'}'s Office`,
+                        institutionType: 'Government',
+                        country: country || 'Global',
+                        status: 'approved',
+                        isVerified: true,
+                        primaryRole: 'publisher'
+                    }
+                });
+            }
+            finalInstitutionId = userInst.id;
+        }
+
+        if (!finalInstitutionId) {
+            return res.status(400).json({ status: false, message: 'Institution ID is required or user must be authenticated.', data: null });
+        }
+
+        // Check if institution exists just to be safe
         const institution = await prisma.institutionalProfile.findUnique({
-            where: { id: institutionId }
+            where: { id: finalInstitutionId }
         });
 
         if (!institution) {
@@ -26,7 +53,7 @@ exports.createLeader = async (req, res) => {
 
         const newLeader = await prisma.worldLeader.create({
             data: {
-                institutionId,
+                institutionId: finalInstitutionId,
                 leaderName,
                 title,
                 profileImage,

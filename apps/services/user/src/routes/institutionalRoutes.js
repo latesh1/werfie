@@ -64,8 +64,20 @@ router.post('/upload', authenticateToken, upload.single('document'), async (req,
             contentType = 'image/webp';
         }
 
-        // Upload to R2
-        const { url } = await uploadToR2(buffer, 'institutional', extension, contentType);
+        // Upload to R2 or Mock locally
+        let url;
+        if (isR2Enabled()) {
+            const result = await uploadToR2(buffer, 'institutional', extension, contentType);
+            url = result.url;
+        } else {
+            console.log('[Mock Upload] Institutional Document:', req.file.originalname);
+            // Use a functional placeholder instead of the broken mock-storage.local
+            if (contentType.startsWith('image/')) {
+                url = `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(req.file.originalname)}&backgroundColor=b6e3f4`;
+            } else {
+                url = `https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf`;
+            }
+        }
 
         res.json({ url });
     } catch (error) {

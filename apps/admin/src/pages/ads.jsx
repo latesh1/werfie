@@ -16,7 +16,23 @@ import {
     TableRow
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { PlayCircle, PauseCircle, BarChart2, CheckCircle, XCircle, DollarSign, Users, Activity, TrendingUp, Loader2 } from 'lucide-react';
+import { PlayCircle, PauseCircle, BarChart2, CheckCircle, XCircle, DollarSign, Users, Activity, TrendingUp, Loader2, Plus, Trash2 } from 'lucide-react';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import {
     AreaChart,
     Area,
@@ -55,6 +71,19 @@ export default function AdsPage() {
     const [creators, setCreators] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [revenueShare, setRevenueShare] = useState(20); // Percentage
+    const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [newAd, setNewAd] = useState({
+        name: '',
+        dailyBudget: '10',
+        type: 'awareness',
+        adType: 'image',
+        primaryText: '',
+        headline: '',
+        mediaUrl: '',
+        ctaType: 'LEARN_MORE',
+        destinationUrl: ''
+    });
 
     const fetchData = useCallback(async () => {
             try {
@@ -139,6 +168,41 @@ export default function AdsPage() {
             setCreators(creators.map(c => c.id === id ? { ...c, status: newStatus } : c));
         } catch (error) {
             console.error('Failed to update creator status');
+        }
+    };
+
+    const handleCreateAd = async (e) => {
+        e.preventDefault();
+        setIsSubmitting(true);
+        try {
+            await api.post('/admin/ads', newAd);
+            setIsCreateDialogOpen(false);
+            setNewAd({
+                name: '',
+                dailyBudget: '10',
+                type: 'awareness',
+                adType: 'image',
+                primaryText: '',
+                headline: '',
+                mediaUrl: '',
+                ctaType: 'LEARN_MORE',
+                destinationUrl: ''
+            });
+            fetchData();
+        } catch (error) {
+            console.error('Failed to create ad:', error);
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    const deleteCampaign = async (id) => {
+        if (!confirm('Are you sure you want to delete this campaign?')) return;
+        try {
+            await api.delete(`/admin/ads?id=${id}`);
+            setCampaigns(campaigns.filter(c => c.id !== id));
+        } catch (error) {
+            console.error('Failed to delete campaign');
         }
     };
 
@@ -254,9 +318,128 @@ export default function AdsPage() {
                 {/* -- CAMPAIGNS TAB -- */}
                 <TabsContent value="campaigns">
                     <Card>
-                        <CardHeader>
-                            <CardTitle>Global Campaigns</CardTitle>
-                            <CardDescription>Manage running advertisements across the platform.</CardDescription>
+                        <CardHeader className="flex flex-row items-center justify-between">
+                            <div>
+                                <CardTitle>Global Campaigns</CardTitle>
+                                <CardDescription>Manage running advertisements across the platform.</CardDescription>
+                            </div>
+                            <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+                                <DialogTrigger asChild>
+                                    <Button>
+                                        <Plus className="h-4 w-4 mr-2" />
+                                        Create Ad
+                                    </Button>
+                                </DialogTrigger>
+                                <DialogContent className="sm:max-w-[600px]">
+                                    <form onSubmit={handleCreateAd}>
+                                        <DialogHeader>
+                                            <DialogTitle>Create New Advertisement</DialogTitle>
+                                            <DialogDescription>
+                                                Launch a new global campaign and creative.
+                                            </DialogDescription>
+                                        </DialogHeader>
+                                        <div className="grid gap-4 py-4">
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="name">Campaign Name</Label>
+                                                    <Input 
+                                                        id="name" 
+                                                        placeholder="Summer Promotion" 
+                                                        required 
+                                                        value={newAd.name}
+                                                        onChange={(e) => setNewAd({...newAd, name: e.target.value})}
+                                                    />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="budget">Daily Budget ($)</Label>
+                                                    <Input 
+                                                        id="budget" 
+                                                        type="number" 
+                                                        placeholder="10.00" 
+                                                        required 
+                                                        value={newAd.dailyBudget}
+                                                        onChange={(e) => setNewAd({...newAd, dailyBudget: e.target.value})}
+                                                    />
+                                                </div>
+                                            </div>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="adType">Ad Type</Label>
+                                                    <Select value={newAd.adType} onValueChange={(v) => setNewAd({...newAd, adType: v})}>
+                                                        <SelectTrigger>
+                                                            <SelectValue placeholder="Select type" />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="image">Image</SelectItem>
+                                                            <SelectItem value="video">Video</SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="cta">Call to Action</Label>
+                                                    <Select value={newAd.ctaType} onValueChange={(v) => setNewAd({...newAd, ctaType: v})}>
+                                                        <SelectTrigger>
+                                                            <SelectValue placeholder="Select CTA" />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="LEARN_MORE">Learn More</SelectItem>
+                                                            <SelectItem value="SHOP_NOW">Shop Now</SelectItem>
+                                                            <SelectItem value="SIGN_UP">Sign Up</SelectItem>
+                                                            <SelectItem value="INSTALL">Install</SelectItem>
+                                                            <SelectItem value="WATCH_NOW">Watch Now</SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                </div>
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="headline">Headline</Label>
+                                                <Input 
+                                                    id="headline" 
+                                                    placeholder="The Best Product Ever" 
+                                                    required 
+                                                    value={newAd.headline}
+                                                    onChange={(e) => setNewAd({...newAd, headline: e.target.value})}
+                                                />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="text">Primary Text</Label>
+                                                <Input 
+                                                    id="text" 
+                                                    placeholder="Get yours today before it's gone!" 
+                                                    required 
+                                                    value={newAd.primaryText}
+                                                    onChange={(e) => setNewAd({...newAd, primaryText: e.target.value})}
+                                                />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="media">Media URL (Image/Video)</Label>
+                                                <Input 
+                                                    id="media" 
+                                                    placeholder="https://example.com/image.jpg" 
+                                                    required 
+                                                    value={newAd.mediaUrl}
+                                                    onChange={(e) => setNewAd({...newAd, mediaUrl: e.target.value})}
+                                                />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="destination">Destination URL</Label>
+                                                <Input 
+                                                    id="destination" 
+                                                    placeholder="https://example.com" 
+                                                    required 
+                                                    value={newAd.destinationUrl}
+                                                    onChange={(e) => setNewAd({...newAd, destinationUrl: e.target.value})}
+                                                />
+                                            </div>
+                                        </div>
+                                        <DialogFooter>
+                                            <Button type="submit" disabled={isSubmitting}>
+                                                {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating...</> : 'Launch Campaign'}
+                                            </Button>
+                                        </DialogFooter>
+                                    </form>
+                                </DialogContent>
+                            </Dialog>
                         </CardHeader>
                         <CardContent>
                             <Table>
@@ -285,15 +468,20 @@ export default function AdsPage() {
                                                 </Badge>
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                {campaign.status !== 'completed' && (
-                                                    <Button variant="ghost" size="sm" onClick={() => toggleCampaignStatus(campaign.id)}>
-                                                        {campaign.status === 'active' ? (
-                                                            <><PauseCircle className="h-4 w-4 mr-2" /> Suspend</>
-                                                        ) : (
-                                                            <><PlayCircle className="h-4 w-4 mr-2" /> Resume</>
-                                                        )}
+                                                <div className="flex justify-end gap-2">
+                                                    {campaign.status !== 'completed' && (
+                                                        <Button variant="ghost" size="sm" onClick={() => toggleCampaignStatus(campaign.id)}>
+                                                            {campaign.status === 'active' ? (
+                                                                <PauseCircle className="h-4 w-4" />
+                                                            ) : (
+                                                                <PlayCircle className="h-4 w-4" />
+                                                            )}
+                                                        </Button>
+                                                    )}
+                                                    <Button variant="ghost" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50" onClick={() => deleteCampaign(campaign.id)}>
+                                                        <Trash2 className="h-4 w-4" />
                                                     </Button>
-                                                )}
+                                                </div>
                                             </TableCell>
                                         </TableRow>
                                     ))}

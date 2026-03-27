@@ -1,17 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useRefreshOnFocus } from '@/hooks/useRefreshOnFocus';
-import axios from 'axios';
+import api from '@/lib/axios';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Plus, Search, CheckCircle, XCircle } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-const USER_SERVICE_URL = import.meta.env.VITE_USER_SERVICE_URL || 'http://localhost:3001';
-
 export default function WorldLeadersAdminPage() {
   const [leaders, setLeaders] = useState([]);
+  const [institutions, setInstitutions] = useState([]); // Array of approved institutions
   const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
   const { user } = useAuth();
@@ -31,16 +29,29 @@ export default function WorldLeadersAdminPage() {
 
   useEffect(() => {
     fetchLeaders();
+    fetchInstitutions();
   }, []);
+
+  const fetchInstitutions = async () => {
+    try {
+      const res = await api.get('/admin/institutional?status=approved');
+      const payload = res.data?.data || res.data || res;
+      if (Array.isArray(payload)) setInstitutions(payload);
+    } catch (error) {
+      console.error('Failed to fetch institutions:', error);
+    }
+  };
 
   const fetchLeaders = async () => {
     try {
       setLoading(true);
-      const res = await axios.get(`${USER_SERVICE_URL}/api/users/leaders`);
-      if (res.data && Array.isArray(res.data.leaders)) {
-        setLeaders(res.data.leaders);
-      } else if (Array.isArray(res.data)) {
-        setLeaders(res.data);
+      const res = await api.get('/leaders');
+      
+      const payload = res.data?.data || res.data || res;
+      if (Array.isArray(payload)) {
+        setLeaders(payload);
+      } else if (payload && Array.isArray(payload.leaders)) {
+        setLeaders(payload.leaders);
       }
     } catch (error) {
       console.error('Failed to fetch leaders:', error);
@@ -57,6 +68,22 @@ export default function WorldLeadersAdminPage() {
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
+
+    if (name === 'institutionId') {
+      const selectedInst = institutions.find(inst => inst.id === value);
+      if (selectedInst) {
+        setFormData(prev => ({
+          ...prev,
+          institutionId: value,
+          leaderName: selectedInst.repFullName || selectedInst.user_name || '',
+          title: selectedInst.repJobTitle || 'Representative',
+          country: selectedInst.country || '',
+          profileImage: selectedInst.logoUrl || selectedInst.repIdUrl || ''
+        }));
+        return;
+      }
+    }
+
     setFormData(prev => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value
@@ -66,13 +93,9 @@ export default function WorldLeadersAdminPage() {
   const handleAddLeader = async (e) => {
     e.preventDefault();
     try {
-      await axios.post(`${USER_SERVICE_URL}/api/users/leaders/create`, {
+      await api.post('/leaders', {
         ...formData,
         priorityRank: parseInt(formData.priorityRank, 10)
-      }, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`
-        }
       });
       setShowAddForm(false);
       fetchLeaders(); // Refresh list
@@ -90,11 +113,7 @@ export default function WorldLeadersAdminPage() {
   const handleDelete = async (id) => {
     if (window.confirm('Are you sure you want to remove this World Leader?')) {
       try {
-        await axios.delete(`${USER_SERVICE_URL}/api/users/leaders/${id}`, {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`
-          }
-        });
+        await api.delete(`/leaders/${id}`);
         fetchLeaders();
       } catch (error) {
         console.error('Failed to delete leader:', error);
@@ -133,8 +152,14 @@ export default function WorldLeadersAdminPage() {
             <form onSubmit={handleAddLeader} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Institution ID (UUID)</label>
-                  <Input name="institutionId" value={formData.institutionId} onChange={handleInputChange} required placeholder="Paste Institution UUID" />
+                  <label className="text-sm font-medium">Institution / Organization</label>
+                  <select name="institutionId" value={formData.institutionId} onChange={handleInputChange} className="w-full flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background" required>
+                    <option value="">Select an Approved Institution...</option>
+                    {institutions.map(inst => (
+                      <option key={inst.id} value={inst.id}>{inst.institutionName} ({inst.country || 'Global'})</option>
+                    ))}
+                  </select>
+                  <p className="text-[10px] text-muted-foreground">Select an approved institution request. This will autofill the leader's details.</p>
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Leader Name</label>

@@ -45,6 +45,7 @@ const commentRoutes = require('./routes/commentRoutes');
 const crisisRoutes = require('./routes/crisisRoutes');
 const soapboxRoutes = require('./routes/soapboxRoutes');
 const debateRoutes = require('./routes/debateRoutes');
+const communityRoutes = require('./routes/communityRoutes');
 const MediaService = require('./services/media.service');
 
 // All routes now assume the /api prefix has been stripped if they were called with it
@@ -68,6 +69,7 @@ app.get('/soapbox/_health', (req, res) => res.json({ status: 'ok', module: 'soap
 
 app.use('/lists', listsRoutes);
 app.use('/spaces', spacesRoutes);
+app.use('/communities', communityRoutes);
 
 // Static serving for uploads
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
@@ -385,6 +387,35 @@ async function handleCreatePost(req, res, body, files) {
         // Emit Kafka: immediate posts -> POST_CREATED; scheduled -> POST_SCHEDULED (publisher emits POST_CREATED when due)
         const kafkaProducer = require('./kafka');
         const websocketService = require('./services/websocket.service');
+
+        // Real-time analytics emit
+        try {
+            fetch('http://127.0.0.1:3013/api/internal/emit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    event: 'admin_dashboard_update',
+                    data: { type: 'POST_CREATED', post: { id: finalPost.id, userId: finalPost.userId, content: finalPost.content, time: new Date().toISOString() } },
+                    room: 'admin:dashboard'
+                })
+            }).catch(e => console.error('Failed to emit to socket server:', e.message));
+
+            // NEW: Emit for Analytics if it's a reply
+            if (replyToId) {
+                fetch('http://127.0.0.1:3013/api/internal/emit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        event: 'admin_analytics_update',
+                        data: { type: 'REPLY', postId: post.id, userId, time: new Date().toISOString() },
+                        room: 'admin:analytics'
+                    })
+                }).catch(() => {});
+            }
+        } catch (e) {
+            console.error('Fetch error', e);
+        }
+
         if (!scheduledAt) {
             setImmediate(() => {
                 kafkaProducer.send('POST_CREATED', {
@@ -759,6 +790,17 @@ app.post('/:id/like', authenticateToken, async (req, res) => {
             });
         }
 
+        // Real-time analytics emit
+        fetch('http://127.0.0.1:3013/api/internal/emit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                event: 'admin_analytics_update',
+                data: { type: 'LIKE', postId: id, userId, time: new Date().toISOString() },
+                room: 'admin:analytics'
+            })
+        }).catch(() => {});
+
         res.json(like);
     } catch (error) {
         console.error('Like Error:', error);
@@ -825,6 +867,17 @@ app.post('/:id/retweet', authenticateToken, async (req, res) => {
                 }
             });
         }
+
+        // Real-time analytics emit
+        fetch('http://127.0.0.1:3013/api/internal/emit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                event: 'admin_analytics_update',
+                data: { type: 'RETWEET', postId: id, userId, time: new Date().toISOString() },
+                room: 'admin:analytics'
+            })
+        }).catch(() => {});
 
         res.json(retweet);
     } catch (error) {

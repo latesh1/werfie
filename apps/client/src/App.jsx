@@ -41,6 +41,8 @@ import SoapboxView from "@/pages/soapbox-view"
 import Soapbox from "@/pages/soapbox"
 import DebateView from "@/pages/debate-view"
 import Debate from "@/pages/debate"
+import Communities from "@/pages/communities"
+import CommunityDetail from "@/pages/community-detail"
 
 import { AuthModalProvider } from "./components/auth/auth-modal-context"
 import { AuthModal } from "./components/auth/auth-modal"
@@ -102,6 +104,8 @@ function App() {
                 <Route path="/soapbox/:id" element={<SoapboxView />} />
                 <Route path="/soapbox" element={<Soapbox />} />
                 <Route path="/debate/:id" element={<DebateView />} />
+                <Route path="/communities" element={<Communities />} />
+                <Route path="/communities/:id" element={<CommunityDetail />} />
                 <Route path="/debate" element={<Debate />} />
               </Route>
 

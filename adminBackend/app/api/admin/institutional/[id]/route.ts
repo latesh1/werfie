@@ -25,6 +25,31 @@ export async function PATCH(
 
         // Sync to Profile and User
         if (status === 'approved') {
+            const existingLeader = await prisma.worldLeader.findFirst({
+                where: { institutionId: profile.id }
+            });
+            const leaderData = {
+                leaderName: profile.repFullName || profile.institutionName,
+                title: profile.repJobTitle || profile.institutionType,
+                profileImage: profile.logoUrl || null,
+                country: profile.country || 'Unknown',
+                region: profile.state || 'Global'
+            };
+            const leaderPromise = existingLeader
+                ? prisma.worldLeader.update({
+                      where: { id: existingLeader.id },
+                      data: { ...leaderData, verifiedStatus: true }
+                  })
+                : prisma.worldLeader.create({
+                      data: {
+                          ...leaderData,
+                          institutionId: profile.id,
+                          priorityRank: 5,
+                          autoPushEnabled: false,
+                          verifiedStatus: true
+                      }
+                  });
+
             await Promise.all([
                 prisma.profile.update({
                     where: { userId: profile.userId },
@@ -33,13 +58,20 @@ export async function PATCH(
                 prisma.user.update({
                     where: { id: profile.userId },
                     data: { institutionType: profile.institutionType }
+                }),
+                leaderPromise
+            ]);
+        } else if (status === 'rejected' || status === 'under_review') {
+            await Promise.all([
+                prisma.profile.update({
+                    where: { userId: profile.userId },
+                    data: { verified: false }
+                }),
+                prisma.worldLeader.updateMany({
+                    where: { institutionId: profile.id },
+                    data: { verifiedStatus: false }
                 })
             ]);
-        } else if (status === 'rejected') {
-            await prisma.profile.update({
-                where: { userId: profile.userId },
-                data: { verified: false }
-            });
         }
 
         return apiSuccess(profile, 'Institutional profile updated successfully');

@@ -1,14 +1,14 @@
 import api from '@/lib/axios';
 
-export const getPosts = async (filter = 'all') => {
+export const getPosts = async (filter = 'all', page = 1, limit = 50) => {
     try {
         const response = await api.get('/admin/posts', {
-            params: { filter }
+            params: { filter, page, limit }
         });
         return response.data;
     } catch (error) {
         console.error('Error fetching posts:', error);
-        return [];
+        return { posts: [], pagination: { total: 0, page: 1, limit: 50, totalPages: 0 } };
     }
 };
 

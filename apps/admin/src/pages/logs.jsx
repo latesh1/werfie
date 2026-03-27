@@ -8,25 +8,21 @@ export default function LogsPage() {
     const [logs, setLogs] = useState([]);
     
     // Simulate real-time logs
+    const fetchLogs = async () => {
+        try {
+            const response = await api.get('/admin/logs');
+            setLogs(response.data.data.map(l => ({
+                ...l,
+                timestamp: new Date(l.timestamp)
+            })));
+        } catch (error) {
+            console.error('Error fetching logs:', error);
+        }
+    };
+
     useEffect(() => {
-        const initialLogs = [
-            { id: 1, service: "auth-service", level: "info", message: "User login successful: user_123", timestamp: new Date() },
-            { id: 2, service: "user-service", level: "warn", message: "Rate limit exceeded for IP 192.168.1.1", timestamp: new Date(Date.now() - 5000) },
-            { id: 3, service: "content-service", level: "error", message: "Database connection timeout", timestamp: new Date(Date.now() - 10000) },
-        ];
-        setLogs(initialLogs);
-
-        const interval = setInterval(() => {
-            const newLog = {
-                id: Date.now(),
-                service: ["auth-service", "user-service", "content-service", "notification-service"][Math.floor(Math.random() * 4)],
-                level: ["info", "warn", "error"][Math.floor(Math.random() * 3)],
-                message: `System event: ${Math.random().toString(36).substring(7)}`,
-                timestamp: new Date()
-            };
-            setLogs(prev => [newLog, ...prev].slice(0, 100)); // Keep last 100 logs
-        }, 3000);
-
+        fetchLogs();
+        const interval = setInterval(fetchLogs, 5000);
         return () => clearInterval(interval);
     }, []);
 

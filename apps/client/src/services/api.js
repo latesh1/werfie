@@ -409,12 +409,41 @@ export const searchService = {
     // Get Communities
     getCommunities: async () => {
         const { data } = await api.get('/api/communities')
-        return data
+        return Array.isArray(data) ? data : []
     },
 
     // Get Spaces
     getSpaces: async () => {
         const { data } = await api.get('/api/spaces')
+        return data
+    },
+}
+
+// Community Services
+export const communityService = {
+    // Get all communities (with isJoined status)
+    getCommunities: async (search = '') => {
+        const params = {}
+        if (search) params.search = search
+        const { data } = await api.get('/api/communities', { params })
+        return Array.isArray(data) ? data : []
+    },
+
+    // Get a single community by id
+    getCommunity: async (id) => {
+        const { data } = await api.get(`/api/communities/${id}`)
+        return data
+    },
+
+    // Join a community
+    joinCommunity: async (id) => {
+        const { data } = await api.post(`/api/communities/${id}/join`)
+        return data
+    },
+
+    // Leave a community
+    leaveCommunity: async (id) => {
+        const { data } = await api.delete(`/api/communities/${id}/join`)
         return data
     },
 }
@@ -536,6 +565,18 @@ export const analyticsService = {
 export const adService = {
     getCampaigns: async () => {
         const { data } = await api.get('/api/ads/campaigns')
+        return data
+    },
+    getFeedAds: async () => {
+        const { data } = await api.get('/api/ads/feed')
+        return data
+    },
+    trackImpression: async (adId) => {
+        const { data } = await api.post(`/api/ads/${adId}/impression`)
+        return data
+    },
+    trackClick: async (adId) => {
+        const { data } = await api.post(`/api/ads/${adId}/click`)
         return data
     },
     createCampaign: async (campaignData) => {
@@ -660,6 +701,18 @@ export const institutionalService = {
     },
     updateProfile: async (profileData) => {
         const { data } = await api.post('/api/institutional', profileData)
+        return data
+    },
+    uploadDocument: async (file, type) => {
+        const formData = new FormData()
+        formData.append('document', file)
+        formData.append('type', type)
+
+        const { data } = await api.post('/api/institutional/upload', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            }
+        })
         return data
     },
     verifyDomain: async () => {

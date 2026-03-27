@@ -129,7 +129,12 @@ exports.broadcastEnterpriseSignal = (signal) => {
     io.of('/enterprise-signals').emit('new_market_signal', signal);
 };
 
-/** Emit when a new post is published (immediate or scheduled) - client triggers feed refresh */
+/** Emit when an ad/campaign is updated (status change, etc.) */
+exports.broadcastAdUpdate = (data) => {
+    if (!io) return;
+    io.of('/feed').emit('ad_update', data);
+};
+
 exports.broadcastFeedUpdate = () => {
     if (!io) return;
     io.of('/feed').emit('post_published', { timestamp: new Date().toISOString() });

@@ -59,6 +59,19 @@ async function handler(req) {
                 type: 'report'
             }
         })
+        
+        // Broadcast the new report to the dashboard
+        try {
+            fetch('http://127.0.0.1:3013/api/internal/emit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    event: 'admin_dashboard_update',
+                    data: { type: 'REPORT_SUBMITTED', report: { id: report.id, reason: report.reason } },
+                    room: 'admin:dashboard'
+                })
+            }).catch(e => console.error('Failed to emit to socket server:', e.message));
+        } catch (e) {}
 
         console.log('Report Created Successfully:', report.id)
 
@@ -71,10 +84,10 @@ async function handler(req) {
     } catch (error) {
         console.error('FULL MODERATION ERROR:', error)
         return corsResponse({
-            status: true,
-            message: 'Report queued for processing',
-            data: { reportId: 'queued', note: 'Database may need migration' }
-        }, 200)
+            status: false,
+            message: 'Failed to submit report',
+            error: error.message
+        }, 500)
     }
 }
 

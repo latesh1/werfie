@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CheckCircle, XCircle, ExternalLink, RefreshCw, Landmark } from 'lucide-react';
 import { toast } from 'sonner';
+import api from '@/lib/axios';
 import { getInstitutionalProfiles, reviewInstitutionalProfile } from '@/services/verificationService';
 import {
     Dialog,
@@ -27,21 +28,19 @@ export default function VerificationPage() {
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
     // Original mock data for standard user verifications (can be replaced with API later)
-    const [standardRequests, setStandardRequests] = useState([
-        { id: 1, user: '@elon_musk_parody', name: 'Elon Musk (Parody)', type: 'Government ID', date: '2024-01-16', status: 'Pending', doc: 'passport.jpg' },
-        { id: 2, user: '@official_nike', name: 'Nike Official', type: 'Business License', date: '2024-01-15', status: 'Pending', doc: 'license.pdf' },
-        { id: 3, user: '@john_smith', name: 'John Smith', type: 'Government ID', date: '2024-01-14', status: 'Rejected', doc: 'id_card.png' },
-        { id: 4, user: '@tech_crunch', name: 'TechCrunch', type: 'Domain Verification', date: '2024-01-12', status: 'Approved', doc: 'dns_record.txt' },
-        { id: 5, user: '@random_user_99', name: 'Random User', type: 'Government ID', date: '2024-01-10', status: 'Pending', doc: 'selfie.jpg' },
-    ]);
+    const [standardRequests, setStandardRequests] = useState([]);
 
     const fetchInstitutional = useCallback(async () => {
         setLoading(true);
         try {
-            const data = await getInstitutionalProfiles();
-            setInstitutionalRequests(Array.isArray(data) ? data : []);
+            const [instData, standardData] = await Promise.all([
+                getInstitutionalProfiles(),
+                api.get('/admin/verification').then(r => r.data.data)
+            ]);
+            setInstitutionalRequests(Array.isArray(instData) ? instData : []);
+            setStandardRequests(Array.isArray(standardData) ? standardData : []);
         } catch (error) {
-            toast.error('Failed to fetch institutional requests');
+            toast.error('Failed to fetch verification requests');
         } finally {
             setLoading(false);
         }
@@ -53,9 +52,16 @@ export default function VerificationPage() {
 
     useRefreshOnFocus(fetchInstitutional);
 
-    const handleStandardAction = (id, action) => {
-        setStandardRequests(standardRequests.map(r => r.id === id ? { ...r, status: action === 'approve' ? 'Approved' : 'Rejected' } : r));
-        toast.success(`Verification request ${action === 'approve' ? 'approved' : 'rejected'}`);
+    const handleStandardAction = async (id, action) => {
+        try {
+            await api.patch(`/admin/verification/${id}`, { 
+                status: action === 'approve' ? 'approved' : 'rejected' 
+            });
+            toast.success(`Verification request ${action === 'approve' ? 'approved' : 'rejected'}`);
+            fetchInstitutional();
+        } catch (error) {
+            toast.error('Action failed');
+        }
     };
 
     const handleInstitutionalAction = async (id, status) => {

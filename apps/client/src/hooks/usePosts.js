@@ -1,5 +1,5 @@
 import { io } from 'socket.io-client'
-import { postService, userService, authService, announcementService } from '@/services/api'
+import { postService, userService, authService, announcementService, adService } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
 import { useState, useEffect, useRef } from 'react'
 
@@ -17,26 +17,33 @@ export function usePosts(params = {}) {
             setLoading(true)
             let data;
             let announcementsData = [];
+            let adsData = [];
 
             if (params.tab === 'bookmarks') {
                 const res = await postService.getBookmarks({ limit: 50 })
                 data = Array.isArray(res) ? res : (res?.posts || [])
-            } else if (params.tab === 'following') {
-                data = await postService.getFollowingPosts()
-            } else if (params.tab === 'for-you') {
-                // Fetch posts and announcements concurrently as requested
-                const [postsRes, annRes] = await Promise.all([
-                    authService.getFeed(),
+            } else if (params.tab === 'following' || params.tab === 'for-you') {
+                // Fetch posts, announcements, and ads concurrently
+                const promises = [
+                    params.tab === 'following' ? postService.getFollowingPosts() : authService.getFeed(),
                     announcementService.getFeed().catch(e => {
                         console.error('Failed to fetch announcements feed:', e);
                         return [];
+                    }),
+                    adService.getFeedAds().catch(e => {
+                        console.error('Failed to fetch ads:', e);
+                        return [];
                     })
-                ]);
+                ];
+
+                const [postsRes, annRes, adsRes] = await Promise.all(promises);
                 data = postsRes;
                 announcementsData = Array.isArray(annRes) ? annRes : (annRes.posts || []);
+                adsData = Array.isArray(adsRes) ? adsRes : [];
             } else {
                 data = await postService.getPosts(params)
             }
+
             let fetchedPosts = [];
             if (Array.isArray(data)) {
                 fetchedPosts = data;
@@ -54,18 +61,35 @@ export function usePosts(params = {}) {
                 ...ann,
                 isOfficialAnnouncement: true
             }));
+            
             if (params.tab !== 'bookmarks') {
                 fetchedPosts = [...fetchedPosts, ...annotatedAnnouncements].sort((a, b) =>
                     new Date(b.createdAt) - new Date(a.createdAt)
                 );
+
+                // Inject Ads
+                if (adsData.length > 0) {
+                    const finalWithAds = [];
+                    const adInterval = 5;
+                    let adIdx = 0;
+
+                    fetchedPosts.forEach((post, i) => {
+                        finalWithAds.push(post);
+                        if ((i + 1) % adInterval === 0 && adsData[adIdx]) {
+                            finalWithAds.push({ ...adsData[adIdx], isAd: true });
+                            adIdx = (adIdx + 1) % adsData.length;
+                        }
+                    });
+                    fetchedPosts = finalWithAds;
+                }
             } else {
                 fetchedPosts = [...fetchedPosts].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
             }
 
-            // Extract unique user IDs (excluding announcements; bookmarks tab may already have user)
+            // Extract unique user IDs (excluding announcements/ads; bookmarks tab may already have user)
             const userIds = [...new Set(
                 fetchedPosts
-                    .filter(item => !item.isOfficialAnnouncement && item.userId)
+                    .filter(item => !item.isOfficialAnnouncement && !item.isAd && item.userId)
                     .map(item => item.userId)
             )];
 
@@ -82,9 +106,9 @@ export function usePosts(params = {}) {
                 }
             }
 
-            // Hydrate posts (only if not an announcement); preserve bookmarks so filled icon shows on load/refresh
+            // Hydrate posts (only if not an announcement or ad); preserve bookmarks so filled icon shows on load/refresh
             fetchedPosts = fetchedPosts.map(item => {
-                if (item.isOfficialAnnouncement) return item;
+                if (item.isOfficialAnnouncement || item.isAd) return item;
                 const bookmarks = Array.isArray(item.bookmarks) ? item.bookmarks : [];
                 return {
                     ...item,
@@ -124,6 +148,13 @@ export function usePosts(params = {}) {
     useEffect(() => {
         const socket = io(`${API_URL}/feed`, { path: '/ws/live', transports: ['polling', 'websocket'] })
         socket.on('post_published', () => fetchRef.current())
+        
+        // Listen for real-time ad updates
+        socket.on('ad_update', (data) => {
+            console.log('[Socket] Ad update received:', data);
+            fetchRef.current(); // Refresh feed to reflect ad changes
+        });
+
         return () => socket.disconnect()
     }, [])
 

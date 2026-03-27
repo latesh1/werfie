@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
+import api from '@/lib/api';
 import { io } from 'socket.io-client';
-import { Globe, BadgeCheck, Radio, AlertTriangle } from 'lucide-react';
+import { Globe, BadgeCheck, Radio, AlertTriangle, X } from 'lucide-react';
 import { AnnouncementFeedCard } from '../components/feed/announcement-feed-card';
 
 // Example environment variable mapping. Adjust based on real project config.
@@ -12,6 +13,11 @@ export default function WorldLeadersPage() {
     const [feed, setFeed] = useState([]);
     const [featuredLeaders, setFeaturedLeaders] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [showRegister, setShowRegister] = useState(false);
+    const [registerData, setRegisterData] = useState({
+        leaderName: '', title: '', country: '', region: '', profileImage: ''
+    });
+    const [isSubmitting, setIsSubmitting] = useState(false);
     
     // Filters
     const [regionFilter, setRegionFilter] = useState('');
@@ -30,9 +36,7 @@ export default function WorldLeadersPage() {
                 setFeed(Array.isArray(feedPayload) ? feedPayload : []);
 
                 // Fetch Featured Leaders (top 10 by priority)
-                // Assuming User Service exposes a list endpoint
-                const USER_SERVICE_URL = import.meta.env.VITE_USER_SERVICE_URL || 'http://localhost:3001';
-                const leadersRes = await axios.get(`${USER_SERVICE_URL}/api/users/leaders?limit=10`);
+                const leadersRes = await api.get(`/api/leaders?limit=10`);
                 const payload = leadersRes.data?.data ?? leadersRes.data;
                 if (Array.isArray(payload)) {
                     setFeaturedLeaders(payload);
@@ -80,6 +84,12 @@ export default function WorldLeadersPage() {
                     <Globe className="w-6 h-6 text-blue-500" />
                     <h1 className="text-xl font-bold">World Leaders</h1>
                 </div>
+                <button 
+                  onClick={() => setShowRegister(true)}
+                  className="bg-primary text-primary-foreground px-4 py-1.5 rounded-full text-sm font-bold hover:bg-primary/90 transition"
+                >
+                    Register as Leader
+                </button>
             </header>
 
             {/* Filters Section */}
@@ -174,6 +184,68 @@ export default function WorldLeadersPage() {
                     ))
                 )}
             </div>
+
+            {/* Register Modal */}
+            {showRegister && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                    <div className="bg-background border border-border/50 rounded-xl w-full max-w-md p-6 relative">
+                        <button onClick={() => setShowRegister(false)} className="absolute top-4 right-4 text-muted-foreground hover:text-foreground">
+                            <X className="w-5 h-5" />
+                        </button>
+                        <h2 className="text-xl font-bold mb-1">Register as World Leader</h2>
+                        <p className="text-sm text-muted-foreground mb-6">Create a verified official presence.</p>
+                        
+                        <form onSubmit={async (e) => {
+                            e.preventDefault();
+                            setIsSubmitting(true);
+                            try {
+                                const res = await api.post('/api/leaders', registerData);
+                                setShowRegister(false);
+                                alert("Successfully registered as a World Leader!");
+                                window.location.reload();
+                            } catch (err) {
+                                alert("Failed to register: " + (err.response?.data?.message || err.message));
+                            } finally {
+                                setIsSubmitting(false);
+                            }
+                        }} className="space-y-4">
+                            <div>
+                                <label className="block text-xs font-semibold text-muted-foreground mb-1">Leader Name</label>
+                                <input required value={registerData.leaderName} onChange={e => setRegisterData({...registerData, leaderName: e.target.value})} className="w-full bg-muted rounded-md px-3 py-2 text-sm border-none outline-none focus:ring-1 focus:ring-primary" placeholder="e.g. John Doe" />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-muted-foreground mb-1">Official Title</label>
+                                <input required value={registerData.title} onChange={e => setRegisterData({...registerData, title: e.target.value})} className="w-full bg-muted rounded-md px-3 py-2 text-sm border-none outline-none focus:ring-1 focus:ring-primary" placeholder="e.g. President, Senator" />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-xs font-semibold text-muted-foreground mb-1">Country</label>
+                                    <input required value={registerData.country} onChange={e => setRegisterData({...registerData, country: e.target.value})} className="w-full bg-muted rounded-md px-3 py-2 text-sm border-none outline-none focus:ring-1 focus:ring-primary" placeholder="Country" />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold text-muted-foreground mb-1">Region</label>
+                                    <select required value={registerData.region} onChange={e => setRegisterData({...registerData, region: e.target.value})} className="w-full bg-muted rounded-md px-3 py-2 text-sm border-none outline-none focus:ring-1 focus:ring-primary">
+                                        <option value="">Select Region</option>
+                                        <option value="North America">North America</option>
+                                        <option value="Europe">Europe</option>
+                                        <option value="Asia">Asia</option>
+                                        <option value="Middle East">Middle East</option>
+                                        <option value="Africa">Africa</option>
+                                        <option value="South America">South America</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-muted-foreground mb-1">Profile Image URL</label>
+                                <input value={registerData.profileImage} onChange={e => setRegisterData({...registerData, profileImage: e.target.value})} className="w-full bg-muted rounded-md px-3 py-2 text-sm border-none outline-none focus:ring-1 focus:ring-primary" placeholder="https://..." />
+                            </div>
+                            <button disabled={isSubmitting} type="submit" className="w-full bg-primary text-primary-foreground font-bold py-2.5 rounded-full mt-2 hover:bg-primary/90 transition disabled:opacity-50">
+                                {isSubmitting ? "Submitting..." : "Complete Registration"}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

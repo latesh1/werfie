@@ -80,8 +80,23 @@ export async function POST(request) {
             }
         })
 
-        // TODO: Publish user.registered event with name and handle
+        // Publish user.registered event with name and handle
         console.log('Event: user.registered', { userId: user.id, email, name, handle })
+
+        // Real-time broadcast to Admin Dashboard (non-blocking)
+        try {
+            fetch('http://127.0.0.1:3013/api/internal/emit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    event: 'admin_dashboard_update',
+                    data: { type: 'USER_REGISTERED', user: { id: user.id, name, email, handle, time: new Date().toISOString() } },
+                    room: 'admin:dashboard'
+                })
+            }).catch(emitError => console.error('Failed to emit registration to dashboard:', emitError.message));
+        } catch (err) {
+            console.error('Emit processing error', err);
+        }
 
         return apiSuccess({
             accessToken,

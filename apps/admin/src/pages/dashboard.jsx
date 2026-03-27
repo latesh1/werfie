@@ -1,9 +1,10 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { io } from 'socket.io-client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatCard } from '@/components/shared/StatCard';
 import { GettingStartedCard } from '@/components/shared/GettingStartedCard';
-import { Users, FileText, Shield, AlertTriangle, Activity, Server, Database, ArrowRight, DollarSign, Mail, MessageSquare, Zap } from 'lucide-react';
+import { Users, FileText, Shield, AlertTriangle, Activity, Server, Database, ArrowRight, DollarSign, Mail, MessageSquare, Zap, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import api from '@/lib/axios';
@@ -46,23 +47,33 @@ export default function Dashboard() {
     const [loading, setLoading] = useState(true);
     const [stats, setStats] = useState(null);
     const [activities, setActivities] = useState([]);
+    const [chartData, setChartData] = useState({ userGrowth: [], revenue: [] });
     const [error, setError] = useState(null);
 
     const loadData = useCallback(async (silent = false) => {
         try {
             if (!silent) setLoading(true);
-            const [statsRes, activityRes] = await Promise.all([
+            const [statsRes, activityRes, chartRes] = await Promise.all([
                 api.get('/admin/dashboard/stats'),
-                api.get('/admin/dashboard/recent-activity')
+                api.get('/admin/dashboard/recent-activity'),
+                api.get('/admin/dashboard/chart-data')
             ]);
 
             if (statsRes.data?.stats) {
                 setStats(statsRes.data.stats);
             }
+            
             const acts = activityRes.data?.data ?? activityRes.data;
             if (Array.isArray(acts)) {
                 setActivities(acts);
             }
+
+            if (chartRes.data?.data) {
+                setChartData(chartRes.data.data);
+            } else if (chartRes.data?.userGrowth) {
+                setChartData(chartRes.data);
+            }
+            
             setError(null);
         } catch (error) {
             console.error("Failed to load dashboard data", error);
@@ -75,6 +86,71 @@ export default function Dashboard() {
     useEffect(() => {
         loadData();
     }, [loadData]);
+
+    // Real-time socket integration
+    useEffect(() => {
+        const token = localStorage.getItem('adminToken');
+        if (!token) return;
+
+        const socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:3013', {
+            auth: { token }
+        });
+
+        socket.on('connect', () => {
+            console.log('Connected to socket server for dashboard real-time updates');
+            socket.emit('join_admin_dashboard');
+        });
+
+        socket.on('admin_dashboard_update', (event) => {
+            console.log('Real-time event received:', event);
+            
+            if (event.type === 'USER_REGISTERED') {
+                // Increment total users count
+                setStats(prev => {
+                    if (!prev || !prev.totalUsers) return prev;
+                    return {
+                        ...prev,
+                        totalUsers: {
+                            ...prev.totalUsers,
+                            value: (parseInt(prev.totalUsers.value.toString().replace(/,/g, '')) + 1).toLocaleString()
+                        }
+                    };
+                });
+                
+                // Add to recent activity
+                setActivities(prev => [{
+                    type: 'user',
+                    user: event.user.name || event.user.handle || event.user.email,
+                    action: 'registered a new account',
+                    time: 'Just now',
+                    color: 'green'
+                }, ...prev].slice(0, 20));
+            } 
+            else if (event.type === 'POST_CREATED') {
+                // Add to recent activity
+                setActivities(prev => [{
+                    type: 'user',
+                    user: 'A user', // We don't have user name in post event payload right now
+                    action: 'published a new post',
+                    time: 'Just now',
+                    color: 'blue'
+                }, ...prev].slice(0, 20));
+            }
+            else if (event.type === 'REPORT_SUBMITTED') {
+                setActivities(prev => [{
+                    type: 'system',
+                    user: 'System',
+                    action: `New report submitted (${event.report?.reason || 'No reason'})`,
+                    time: 'Just now',
+                    color: 'red'
+                }, ...prev].slice(0, 20));
+            }
+        });
+
+        return () => {
+            socket.disconnect();
+        };
+    }, []);
 
     useRefreshOnFocus(() => loadData(true));
 
@@ -146,7 +222,7 @@ export default function Dashboard() {
                     </CardHeader>
                     <CardContent className="pl-2">
                         <ResponsiveContainer width="100%" height={350}>
-                            <AreaChart data={userGrowthData}>
+                            <AreaChart data={chartData?.userGrowth || []}>
                                 <defs>
                                     <linearGradient id="colorUsers" x1="0" y1="0" x2="0" y2="1">
                                         <stop offset="5%" stopColor="#8884d8" stopOpacity={0.8} />
@@ -182,11 +258,11 @@ export default function Dashboard() {
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div className="text-2xl font-bold">$45,231.89</div>
-                            <p className="text-xs text-muted-foreground">+20.1% from last month</p>
+                            <div className="text-2xl font-bold">{stats?.revenue?.value || "$0"}</div>
+                            <p className="text-xs text-muted-foreground">{stats?.revenue?.trendValue || "+0%"} vs last week</p>
                             <div className="mt-4 h-[200px]">
                                 <ResponsiveContainer width="100%" height="100%">
-                                    <BarChart data={revenueData}>
+                                    <BarChart data={chartData?.revenue || []}>
                                         <Bar dataKey="revenue" fill="#adfa1d" radius={[4, 4, 0, 0]} />
                                     </BarChart>
                                 </ResponsiveContainer>
@@ -205,9 +281,9 @@ export default function Dashboard() {
                         <CardContent>
                             <div className="space-y-4">
                                 {[
-                                    { title: "Review 5 flagged posts", urgent: true },
-                                    { title: "Approve 3 new creator verifications", urgent: false },
-                                    { title: "Resolve 2 payment disputes", urgent: true },
+                                    { title: `Review ${stats?.reports?.value || 0} flagged posts`, urgent: parseInt(stats?.reports?.value || 0) > 0 },
+                                    { title: `Approve ${stats?.verifications?.value || 0} new creator verifications`, urgent: false },
+                                    { title: "No new payment disputes", urgent: false },
                                 ].map((item, i) => (
                                     <div key={i} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                                         <span className="text-sm font-medium">{item.title}</span>
@@ -218,7 +294,7 @@ export default function Dashboard() {
                                         )}
                                     </div>
                                 ))}
-                                <Button variant="outline" className="w-full text-xs">View All Tasks</Button>
+                                <Button variant="outline" className="w-full text-xs" onClick={() => loadData()}>Refresh Status</Button>
                             </div>
                         </CardContent>
                     </Card>
@@ -227,11 +303,6 @@ export default function Dashboard() {
 
             {/* Content Grid */}
             <div className="grid gap-6 lg:grid-cols-3">
-                {/* Getting Started Checklist - Takes up 1 column */}
-                <div className="lg:col-span-1 h-full">
-                    <GettingStartedCard className="h-full" />
-                </div>
-
                 {/* Recent Activity Feed - Takes up 2 columns */}
                 <Card className="lg:col-span-2 bg-card border-border shadow-sm h-full">
                     <CardHeader className="flex flex-row items-center justify-between pb-2 border-b border-border/50">

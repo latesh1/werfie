@@ -4,6 +4,7 @@ const prisma = new PrismaClient();
 const router = express.Router();
 
 const authenticateToken = require('../middleware/auth');
+const websocketService = require('../services/websocket.service');
 console.log('Ads Routes Module Loaded');
 
 // GET /account: Fetch or create Ad Account (auto-create business + ad account if missing so campaign launch works)
@@ -244,6 +245,102 @@ router.put('/account/billing', authenticateToken, async (req, res) => {
     } catch (error) {
         console.error('Billing Update Error:', error);
         res.status(500).json({ error: 'Failed to update billing details' });
+    }
+});
+
+// GET /feed: Fetch global active ads for injection into user feeds
+router.get('/feed', async (req, res) => {
+    try {
+        const ads = await prisma.ad.findMany({
+            where: {
+                status: 'active',
+                campaign: {
+                    status: 'active',
+                    startTime: { lte: new Date() },
+                    OR: [
+                        { endTime: null },
+                        { endTime: { gte: new Date() } }
+                    ]
+                }
+            },
+            include: {
+                campaign: {
+                    select: { name: true, type: true, targeting: true }
+                }
+            },
+            take: 10
+        });
+
+        // Basic randomization for MVP
+        const shuffled = ads.sort(() => 0.5 - Math.random());
+        res.json(shuffled);
+    } catch (error) {
+        console.error('Error fetching feed ads:', error);
+        res.status(500).json({ error: 'Failed to fetch ads' });
+    }
+});
+
+// POST /:id/impression: Track ad impression
+router.post('/:id/impression', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const ad = await prisma.ad.update({
+            where: { id },
+            data: {
+                impressions: { increment: 1 },
+                campaign: {
+                    update: { impressions: { increment: 1 } }
+                }
+            }
+        });
+
+        // Broadcast to Admin Analytics in real-time
+        fetch('http://127.0.0.1:3013/api/internal/emit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                event: 'admin_analytics_update',
+                data: { type: 'AD_IMPRESSION', adId: id, campaignId: ad.campaignId, time: new Date().toISOString() },
+                room: 'admin:analytics'
+            })
+        }).catch(() => {});
+
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Error tracking impression:', error);
+        res.status(500).json({ error: 'Failed to track impression' });
+    }
+});
+
+// POST /:id/click: Track ad click
+router.post('/:id/click', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const ad = await prisma.ad.update({
+            where: { id },
+            data: {
+                clicks: { increment: 1 },
+                campaign: {
+                    update: { clicks: { increment: 1 } }
+                }
+            }
+        });
+
+        // Broadcast to Admin Analytics in real-time
+        fetch('http://127.0.0.1:3013/api/internal/emit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                event: 'admin_analytics_update',
+                data: { type: 'AD_CLICK', adId: id, campaignId: ad.campaignId, time: new Date().toISOString() },
+                room: 'admin:analytics'
+            })
+        }).catch(() => {});
+
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Error tracking click:', error);
+        res.status(500).json({ error: 'Failed to track click' });
     }
 });
 
