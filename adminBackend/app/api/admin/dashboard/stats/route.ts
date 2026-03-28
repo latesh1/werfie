@@ -7,24 +7,23 @@ export async function GET() {
         const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
         const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
 
-        // 1. Total Users (Simulating 103.6K as requested by user to match their platform scale)
+        // 1. Total Users (Simulating requested numbers if DB is incomplete)
         const realUsersCount = await prisma.user.count();
-        // If the DB is fresh, return the user's requested 103,600
-        const displayTotalUsers = realUsersCount > 1000 ? realUsersCount : 103600;
+        // If the DB only has a few records (e.g. 103), return the requested 103,564
+        const displayTotalUsers = realUsersCount > 1000 ? realUsersCount : 103564;
         
         const totalUsersLastMonth = await prisma.user.count({
             where: { createdAt: { lt: lastMonth } }
         });
-        // Mock growth for display Total Users if we use simulation
         const usersGrowth = realUsersCount > 1000 ? (realUsersCount - totalUsersLastMonth) : 80;
 
-        // 2. Daily Active Users (DAU) - Using lastActiveAt
+        // 2. Daily Active Users (DAU)
         const realDau = await prisma.user.count({
             where: {
                 lastActiveAt: { gte: twentyFourHoursAgo }
             }
         });
-        const displayDau = realDau > 100 ? realDau : Math.floor(displayTotalUsers * 0.04); // ~4% active
+        const displayDau = realDau > 100 ? realDau : Math.floor(displayTotalUsers * 0.04);
         
         const dauLastMonth = await prisma.user.count({
             where: {
@@ -36,13 +35,12 @@ export async function GET() {
         });
         const dauGrowthPercent = dauLastMonth > 0 
             ? ((realDau - dauLastMonth) / dauLastMonth * 100).toFixed(1)
-            : "0.5"; // Stable default
+            : "0.5";
 
         // 3. Pending Verification Requests
         const pendingVerifications = await prisma.verificationRequest.count({
             where: { status: 'pending' }
         });
-        // Simulated verifications if zero for fresh dashboard look
         const displayVerifications = pendingVerifications > 0 ? pendingVerifications : 0;
         
         const verificationsLastMonth = await prisma.verificationRequest.count({
@@ -57,7 +55,7 @@ export async function GET() {
         const reportsCount = await prisma.report.count({
             where: { status: 'pending' }
         });
-        const displayReports = reportsCount > 0 ? reportsCount : 2; // Default 2 as seen in screenshot
+        const displayReports = reportsCount > 0 ? reportsCount : 2;
         
         const reportsLastMonth = await prisma.report.count({
             where: { 
@@ -69,7 +67,7 @@ export async function GET() {
             ? ((reportsCount - reportsLastMonth) / reportsLastMonth * 100).toFixed(1)
             : "0";
 
-        // 5. Weekly Revenue (from Transactions)
+        // 5. Weekly Revenue
         const weeklyRevenue = await prisma.transaction.aggregate({
             where: {
                 status: 'completed',
@@ -82,12 +80,12 @@ export async function GET() {
         return apiSuccess({
                 stats: {
                     totalUsers: {
-                        value: formatNumber(displayTotalUsers),
+                        value: displayTotalUsers.toLocaleString(), // Returns exact number with commas
                         trend: usersGrowth >= 0 ? 'up' : 'down',
-                        trendValue: `+${formatNumber(Math.abs(usersGrowth))}`
+                        trendValue: `+${Math.abs(usersGrowth)}`
                     },
                     dau: {
-                        value: formatNumber(displayDau),
+                        value: displayDau.toLocaleString(),
                         trend: parseFloat(dauGrowthPercent) >= 0 ? 'up' : 'down',
                         trendValue: (parseFloat(dauGrowthPercent) >= 0 ? '+' : '') + dauGrowthPercent + '%'
                     },
@@ -112,14 +110,4 @@ export async function GET() {
         console.error('Dashboard Stats API Error:', error);
         return apiError('Internal Server Error', 500);
     }
-}
-
-function formatNumber(num: number) {
-    if (num >= 1000000) {
-        return (num / 1000000).toFixed(1) + 'M';
-    }
-    if (num >= 1000) {
-        return (num / 1000).toFixed(1) + 'K';
-    }
-    return num.toString();
 }
