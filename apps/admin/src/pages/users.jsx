@@ -138,150 +138,180 @@ export default function UsersPage() {
 
     const getStatusBadge = (status) => {
         switch (status) {
-            case 'ACTIVE': return <Badge className="bg-green-500 hover:bg-green-600">Active</Badge>;
-            case 'SUSPENDED': return <Badge variant="warning" className="bg-yellow-500 hover:bg-yellow-600 text-white">Suspended</Badge>;
-            case 'DELETED': return <Badge variant="destructive">Deleted</Badge>;
-            default: return <Badge variant="secondary">{status}</Badge>;
+            case 'ACTIVE': return <Badge className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-sm shadow-emerald-500/10">Active</Badge>;
+            case 'SUSPENDED': return <Badge className="bg-orange-500/10 text-orange-400 border border-orange-500/20 shadow-sm shadow-orange-500/10">Suspended</Badge>;
+            case 'DELETED': return <Badge className="bg-red-500/10 text-red-500 border border-red-500/20 shadow-sm shadow-red-500/10">Deleted</Badge>;
+            default: return <Badge variant="secondary" className="bg-muted/30">{status}</Badge>;
         }
     };
 
     const getRoleBadge = (role) => {
         switch (role) {
-            case 'SUPER_ADMIN': return <Badge className="bg-purple-600">Super Admin</Badge>;
-            case 'ADMIN': return <Badge className="bg-blue-600">Admin</Badge>;
-            case 'MODERATOR': return <Badge className="bg-indigo-500">Moderator</Badge>;
-            default: return <Badge variant="outline">User</Badge>;
+            case 'SUPER_ADMIN': return <Badge className="bg-purple-500/10 text-purple-400 border border-purple-500/20 font-bold tracking-wide shadow-sm shadow-purple-500/10">Super Admin</Badge>;
+            case 'ADMIN': return <Badge className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-bold tracking-wide shadow-sm shadow-indigo-500/10">Admin</Badge>;
+            case 'MODERATOR': return <Badge className="bg-blue-500/10 text-blue-400 border border-blue-500/20 font-medium shadow-sm shadow-blue-500/10">Moderator</Badge>;
+            default: return <Badge className="bg-zinc-500/10 text-zinc-400 border border-zinc-500/20 shadow-sm font-normal">User</Badge>;
         }
     };
 
     return (
-        <div className="space-y-6">
-            <div className="flex items-center justify-between">
-                <h1 className="text-3xl font-bold tracking-tight">User Management</h1>
-                <Button variant="outline" size="sm" onClick={fetchUsers} disabled={loading}>
-                    <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-                    Refresh
-                </Button>
+        <div className="space-y-8 animate-in fade-in zoom-in-95 duration-500 pb-10">
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-4xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400">
+                        User Management
+                    </h1>
+                    <p className="text-muted-foreground mt-1 text-sm">Targeted control and moderation over your entire user base.</p>
+                </div>
+                <div className="flex items-center gap-3">
+                    <Button variant="outline" size="sm" onClick={fetchUsers} disabled={loading} className="glass-card border-white/10 hover:bg-white/10 transition-all">
+                        <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin text-blue-400' : 'text-blue-500'}`} />
+                        Refresh Data
+                    </Button>
+                </div>
             </div>
 
-            <div className="flex items-center space-x-2">
-                <div className="relative w-full max-w-sm">
-                    <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+            <div className="flex flex-col sm:flex-row items-center gap-4 glass-card p-4 rounded-xl border border-white/10 shadow-lg relative overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-r from-blue-500/5 to-purple-500/5 z-0"></div>
+                <div className="relative z-10 w-full sm:max-w-md">
+                    <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground/70" />
                     <Input
-                        placeholder="Search users..."
-                        className="pl-8"
+                        placeholder="Search by name, handle, or email..."
+                        className="pl-10 bg-background/50 border-white/10 focus-visible:ring-indigo-500/50 focus-visible:border-indigo-500 transition-all h-10 w-full"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                     />
                 </div>
+                <div className="relative z-10 flex gap-2 w-full sm:w-auto">
+                    <Badge variant="outline" className="border-indigo-500/30 text-indigo-400 bg-indigo-500/10 px-3 py-1.5 cursor-pointer hover:bg-indigo-500/20 transition-colors">
+                        All Users <span className="ml-2 font-bold text-indigo-300">{totalUsers}</span>
+                    </Badge>
+                </div>
             </div>
 
-            <div className="rounded-xl glass-card overflow-hidden">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>User</TableHead>
-                            <TableHead>Email</TableHead>
-                            <TableHead>Role</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead>Verified</TableHead>
-                            <TableHead>Joined</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
+            <div className="rounded-xl glass-card border flex-1 border-white/10 shadow-2xl overflow-hidden relative">
+                <div className="absolute inset-0 bg-gradient-to-b from-white/5 to-transparent z-0 pointer-events-none"></div>
+                <Table className="relative z-10">
+                    <TableHeader className="bg-muted/30 hover:bg-muted/30">
+                        <TableRow className="border-b border-border/10">
+                            <TableHead className="font-semibold text-foreground/80 tracking-wide">Identity</TableHead>
+                            <TableHead className="font-semibold text-foreground/80 tracking-wide">Account</TableHead>
+                            <TableHead className="font-semibold text-foreground/80 tracking-wide">Access Role</TableHead>
+                            <TableHead className="font-semibold text-foreground/80 tracking-wide">Status</TableHead>
+                            <TableHead className="font-semibold text-foreground/80 tracking-wide text-center">Verified</TableHead>
+                            <TableHead className="font-semibold text-foreground/80 tracking-wide">Onboarded</TableHead>
+                            <TableHead className="text-right font-semibold text-foreground/80 tracking-wide">Control</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {loading ? (
                             <TableRow>
-                                <TableCell colSpan={7} className="h-24 text-center">Loading...</TableCell>
+                                <TableCell colSpan={7} className="h-48 text-center">
+                                    <div className="flex flex-col items-center justify-center text-muted-foreground">
+                                        <RefreshCw className="h-8 w-8 animate-spin text-indigo-500 mb-4 opacity-75" />
+                                        <p>Synchronizing with database...</p>
+                                    </div>
+                                </TableCell>
                             </TableRow>
                         ) : users.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={7} className="h-24 text-center">No users found.</TableCell>
+                                <TableCell colSpan={7} className="h-48 text-center text-muted-foreground">
+                                    <Shield className="h-10 w-10 mx-auto text-muted-foreground/30 mb-3" />
+                                    No user identities matched your query.
+                                </TableCell>
                             </TableRow>
                         ) : (
                             users.map((user) => (
-                                <TableRow key={user.id}>
-                                    <TableCell className="font-medium">
-                                        <div className="flex items-center gap-2">
-                                            <Avatar className="h-8 w-8">
+                                <TableRow key={user.id} className="group border-b border-border/5 hover:bg-white/5 transition-colors cursor-default">
+                                    <TableCell className="font-medium p-4">
+                                        <div className="flex items-center gap-3">
+                                            <Avatar className="h-10 w-10 border border-white/10 shadow-md transition-transform group-hover:scale-105">
                                                 <AvatarImage src={user.profile?.avatar} />
-                                                <AvatarFallback>{user.profile?.name?.charAt(0) || user.email.charAt(0)}</AvatarFallback>
+                                                <AvatarFallback className="bg-indigo-500/20 text-indigo-400 font-bold">
+                                                    {user.profile?.name?.charAt(0) || user.email.charAt(0)}
+                                                </AvatarFallback>
                                             </Avatar>
                                             <div className="flex flex-col">
-                                                <span>{user.profile?.name || 'Unknown'}</span>
-                                                <span className="text-xs text-muted-foreground">{user.profile?.handle || user.email}</span>
+                                                <span className="font-bold text-foreground/90 tracking-tight group-hover:text-indigo-400 transition-colors">{user.profile?.name || 'Unknown'}</span>
+                                                <span className="text-xs font-medium text-muted-foreground/70">@{user.profile?.handle || user.email.split('@')[0]}</span>
                                             </div>
                                         </div>
                                     </TableCell>
-                                    <TableCell>{user.email}</TableCell>
+                                    <TableCell className="text-sm text-foreground/80">{user.email}</TableCell>
                                     <TableCell>{getRoleBadge(user.role)}</TableCell>
                                     <TableCell>{getStatusBadge(user.status)}</TableCell>
-                                    <TableCell>
+                                    <TableCell className="text-center">
                                         {user.isVerified ? (
-                                            <CheckCircle className="h-4 w-4 text-green-500" />
+                                            <div className="flex justify-center transition-transform hover:scale-125 hover:rotate-6">
+                                                <svg className="w-5 h-5 text-blue-400 drop-shadow-[0_0_8px_rgba(96,165,250,0.8)]" fill="currentColor" viewBox="0 0 24 24">
+                                                    <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z" />
+                                                </svg>
+                                            </div>
                                         ) : (
-                                            <span className="text-muted-foreground text-xs">No</span>
+                                            <div className="flex justify-center">
+                                                <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/30"></span>
+                                            </div>
                                         )}
                                     </TableCell>
-                                    <TableCell>{new Date(user.createdAt).toLocaleDateString()}</TableCell>
+                                    <TableCell className="text-sm font-medium text-foreground/70">{new Date(user.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</TableCell>
                                     <TableCell className="text-right">
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" className="h-8 w-8 p-0">
+                                                <Button variant="ghost" className="h-8 w-8 p-0 border border-transparent hover:border-white/10 hover:bg-white/5 data-[state=open]:bg-white/10">
                                                     <span className="sr-only">Open menu</span>
                                                     <MoreHorizontal className="h-4 w-4" />
                                                 </Button>
                                             </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                                <DropdownMenuItem onClick={() => openProfile(user)}>
-                                                    <Eye className="mr-2 h-4 w-4" /> View Profile
+                                            <DropdownMenuContent align="end" className="glass-card border-white/10 shadow-2xl rounded-xl w-56 animate-in fade-in zoom-in-95 data-[side=bottom]:slide-in-from-top-2">
+                                                <DropdownMenuLabel className="font-bold text-xs uppercase text-muted-foreground tracking-widest pl-3">Identity Actions</DropdownMenuLabel>
+                                                <DropdownMenuItem onClick={() => openProfile(user)} className="cursor-pointer focus:bg-white/5 pl-3">
+                                                    <Eye className="mr-2 h-4 w-4 text-indigo-400" /> Inspect Profile
                                                 </DropdownMenuItem>
-                                                <DropdownMenuSeparator />
+                                                <DropdownMenuSeparator className="bg-white/10" />
                                                 
-                                                <DropdownMenuLabel>Verification</DropdownMenuLabel>
+                                                <DropdownMenuLabel className="font-bold text-xs uppercase text-muted-foreground tracking-widest pl-3">Trust & Safety</DropdownMenuLabel>
                                                 {user.isVerified ? (
-                                                    <DropdownMenuItem onClick={() => handleAction(user.id, 'verify', false)}>
-                                                        <Shield className="mr-2 h-4 w-4 text-red-500" /> Remove Verification
+                                                    <DropdownMenuItem onClick={() => handleAction(user.id, 'verify', false)} className="cursor-pointer focus:bg-red-500/10 focus:text-red-500 pl-3">
+                                                        <Shield className="mr-2 h-4 w-4" /> Revoke Verification
                                                     </DropdownMenuItem>
                                                 ) : (
-                                                    <DropdownMenuItem onClick={() => handleAction(user.id, 'verify', true)}>
-                                                        <CheckCircle className="mr-2 h-4 w-4 text-blue-500" /> Verify User
+                                                    <DropdownMenuItem onClick={() => handleAction(user.id, 'verify', true)} className="cursor-pointer focus:bg-blue-500/10 focus:text-blue-500 pl-3">
+                                                        <CheckCircle className="mr-2 h-4 w-4" /> Verify User
                                                     </DropdownMenuItem>
                                                 )}
 
-                                                <DropdownMenuSeparator />
+                                                <DropdownMenuSeparator className="bg-white/10" />
                                                 
-                                                <DropdownMenuLabel>Status</DropdownMenuLabel>
+                                                <DropdownMenuLabel className="font-bold text-xs uppercase text-muted-foreground tracking-widest pl-3">Access Status</DropdownMenuLabel>
                                                 {user.status !== 'ACTIVE' && (
-                                                    <DropdownMenuItem onClick={() => handleAction(user.id, 'status', 'ACTIVE')}>
-                                                        <CheckCircle className="mr-2 h-4 w-4 text-green-500" /> Activate
+                                                    <DropdownMenuItem onClick={() => handleAction(user.id, 'status', 'ACTIVE')} className="cursor-pointer focus:bg-emerald-500/10 focus:text-emerald-500 pl-3">
+                                                        <CheckCircle className="mr-2 h-4 w-4" /> Reactivate Account
                                                     </DropdownMenuItem>
                                                 )}
                                                 {user.status !== 'SUSPENDED' && (
-                                                    <DropdownMenuItem onClick={() => handleAction(user.id, 'status', 'SUSPENDED')}>
-                                                        <Ban className="mr-2 h-4 w-4 text-yellow-500" /> Suspend
+                                                    <DropdownMenuItem onClick={() => handleAction(user.id, 'status', 'SUSPENDED')} className="cursor-pointer focus:bg-orange-500/10 focus:text-orange-500 pl-3">
+                                                        <Ban className="mr-2 h-4 w-4" /> Suspend Account
                                                     </DropdownMenuItem>
                                                 )}
                                                 
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuLabel>Role</DropdownMenuLabel>
-                                                <DropdownMenuItem onClick={() => handleAction(user.id, 'role', 'USER')}>
-                                                    Make User
+                                                <DropdownMenuSeparator className="bg-white/10" />
+                                                <DropdownMenuLabel className="font-bold text-xs uppercase text-muted-foreground tracking-widest pl-3">Privileges</DropdownMenuLabel>
+                                                <DropdownMenuItem onClick={() => handleAction(user.id, 'role', 'USER')} className="cursor-pointer focus:bg-white/10 pl-3">
+                                                    Assign Standard User
                                                 </DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => handleAction(user.id, 'role', 'MODERATOR')}>
-                                                    Make Moderator
+                                                <DropdownMenuItem onClick={() => handleAction(user.id, 'role', 'MODERATOR')} className="cursor-pointer focus:bg-white/10 pl-3">
+                                                    Assign Moderator
                                                 </DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => handleAction(user.id, 'role', 'ADMIN')}>
-                                                    Make Admin
+                                                <DropdownMenuItem onClick={() => handleAction(user.id, 'role', 'ADMIN')} className="cursor-pointer focus:bg-white/10 pl-3">
+                                                    Assign Administrator
                                                 </DropdownMenuItem>
 
-                                                <DropdownMenuSeparator />
+                                                <DropdownMenuSeparator className="bg-white/10" />
                                                 <DropdownMenuItem 
                                                     onClick={() => handleAction(user.id, 'delete')} 
-                                                    className="text-red-500 focus:text-red-500"
+                                                    className="cursor-pointer focus:bg-red-500/20 text-red-500 focus:text-red-500 font-bold pl-3"
                                                 >
-                                                    <Trash2 className="mr-2 h-4 w-4" /> Delete User
+                                                    <Trash2 className="mr-2 h-4 w-4" /> Terminate Account
                                                 </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
@@ -295,11 +325,10 @@ export default function UsersPage() {
 
             {/* Pagination Controls */}
             {!loading && totalPages > 0 && (
-                <div className="flex flex-col sm:flex-row items-center justify-between px-4 py-4 border-t bg-muted/20 rounded-xl glass-card mt-4 gap-4">
-                    <div className="flex flex-col sm:flex-row items-center gap-4 text-sm text-muted-foreground w-full sm:w-auto">
-                        <div>
-                            Page <span className="font-medium text-foreground">{currentPage}</span> of <span className="font-medium text-foreground">{totalPages}</span>
-                            <span className="mx-2">({totalUsers} total users)</span>
+                <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-4 border-t border-white/10 glass-card rounded-xl shadow-lg mt-6 gap-4">
+                    <div className="flex flex-col sm:flex-row items-center gap-4 text-sm text-muted-foreground font-medium w-full sm:w-auto">
+                        <div className="bg-white/5 py-1.5 px-3 rounded-md border border-white/10">
+                            Page <span className="font-bold text-foreground mx-1">{currentPage}</span> of <span className="font-bold text-foreground mx-1">{totalPages}</span>
                         </div>
                         
                         <div className="flex items-center gap-2">

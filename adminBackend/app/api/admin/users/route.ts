@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { apiSuccess, apiError } from '@/lib/api-response';
 
@@ -35,32 +36,79 @@ export async function GET(req: NextRequest) {
             whereClause.role = role;
         }
 
-        // Execute query
-        const [users, totalUsers] = await Promise.all([
-            prisma.user.findMany({
-                where: whereClause,
-                skip,
-                take: limit,
-                select: {
-                    id: true,
-                    email: true,
-                    role: true,
-                    status: true,
-                    createdAt: true,
-                    profile: {
-                        select: {
-                            name: true,
-                            handle: true,
-                            avatar: true
-                        }
-                    }
-                },
-                orderBy: { createdAt: 'desc' }
-            }),
-            prisma.user.count({ where: whereClause })
-        ]);
+        // Execute query - Raw SQL UNION for all users
+        let users: any[] = [];
+        let totalUsers = 0;
 
-        const totalPages = Math.ceil(totalUsers / limit);
+        try {
+            const modWhere = search ? Prisma.sql`WHERE u.email ILIKE ${'%' + search + '%'}` : Prisma.empty;
+            const legWhere = search ? Prisma.sql`WHERE email ILIKE ${'%' + search + '%'}` : Prisma.empty;
+
+            // Count total first
+            const countResult = await prisma.$queryRaw`
+                SELECT (
+                    (SELECT COUNT(*)::int FROM "User" u ${modWhere}) + 
+                    (SELECT COUNT(*)::int FROM legacy.users ${legWhere})
+                ) as total
+            ` as any[];
+            totalUsers = countResult[0]?.total || 0;
+
+            // Fetch paginated data
+            // We use a UNION ALL and select specific fields to match the interface
+            users = await prisma.$queryRaw`
+                WITH ALL_USERS AS (
+                    SELECT 
+                        u.id::text as id, 
+                        u.email, 
+                        u.role, 
+                        u.status, 
+                        u."createdAt" as "createdAt",
+                        JSON_BUILD_OBJECT('name', p.name, 'handle', p.handle, 'avatar', p.avatar) as profile
+                    FROM "User" u
+                    LEFT JOIN "Profile" p ON u.id = p."userId"
+                    ${modWhere}
+                    
+                    UNION ALL
+                    
+                    SELECT 
+                        id::text as id, 
+                        email, 
+                        'USER' as role, 
+                        (CASE WHEN is_block THEN 'SUSPENDED' ELSE 'ACTIVE' END) as status, 
+                        created_at as "createdAt",
+                        JSON_BUILD_OBJECT('name', COALESCE(firstname || ' ' || lastname, username), 'handle', username, 'avatar', profile_image) as profile
+                    FROM legacy.users
+                    ${legWhere}
+                )
+                SELECT * FROM ALL_USERS
+                ORDER BY "createdAt" DESC
+                LIMIT ${limit} OFFSET ${skip}
+            ` as any[];
+
+            // Post-process: ensure profiles ARE objects (queryRaw might return them as strings or objects depending on DB driver)
+            users = users.map(u => ({
+                ...u,
+                profile: typeof u.profile === 'string' ? JSON.parse(u.profile) : u.profile
+            }));
+
+        } catch (e) {
+            console.error("Error fetching combined users:", e);
+            // Fallback to modern users if legacy query fails
+            const [modernUsers, modernTotal] = await Promise.all([
+                prisma.user.findMany({
+                    where: whereClause,
+                    skip,
+                    take: limit,
+                    include: { profile: true },
+                    orderBy: { createdAt: 'desc' }
+                }),
+                prisma.user.count({ where: whereClause })
+            ]);
+            users = modernUsers;
+            totalUsers = modernTotal;
+        }
+
+        const totalPages = Math.ceil(totalUsers / (limit || 10));
 
         return apiSuccess({
             users,

@@ -1,7 +1,18 @@
 require('dotenv').config();
 const express = require('express');
 const { PrismaClient } = require('@prisma/client');
+const redis = require('redis');
 const jwt = require('jsonwebtoken');
+
+const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
+const redisClient = redis.createClient({ url: REDIS_URL });
+
+redisClient.on('error', err => console.error('[ContentService] Redis Error:', err));
+redisClient.connect().then(() => {
+    console.log('[ContentService] Connected to Redis for Analytics');
+}).catch(err => {
+    console.warn('[ContentService] Redis connection failed, stats will be DB-only');
+});
 const cors = require('cors');
 const multer = require('multer');
 const path = require('path');
@@ -324,6 +335,11 @@ async function handleCreatePost(req, res, body, files) {
                 scheduledAt
             }
         });
+
+        // Redis Counter Increment (Phase 2)
+        if (redisClient.isReady) {
+            redisClient.incr('stats:total_posts').catch(e => console.error('Redis incr error:', e));
+        }
 
         // 2. Process Media
         const mediaPromises = fileList.map(async (file) => {

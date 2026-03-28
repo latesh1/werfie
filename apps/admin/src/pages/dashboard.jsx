@@ -216,8 +216,9 @@ export default function Dashboard() {
             {/* Charts Section */}
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
                 {/* User Growth Chart */}
-                <Card className="col-span-4 bg-card border-border shadow-sm">
-                    <CardHeader>
+                <Card className="col-span-4 glass-card border-white/10 shadow-lg relative overflow-hidden group">
+                    <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/5 to-purple-500/5 opacity-50"></div>
+                    <CardHeader className="relative z-10">
                         <CardTitle>User Growth</CardTitle>
                     </CardHeader>
                     <CardContent className="pl-2">
@@ -234,14 +235,15 @@ export default function Dashboard() {
                                     </linearGradient>
                                 </defs>
                                 <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                                <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value}`} />
+                                <YAxis yAxisId="left" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value}`} />
+                                <YAxis yAxisId="right" orientation="right" stroke="#82ca9d" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value}`} />
                                 <CartesianGrid strokeDasharray="3 3" className="stroke-muted" vertical={false} />
                                 <Tooltip
                                     contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
                                     itemStyle={{ color: 'hsl(var(--foreground))' }}
                                 />
-                                <Area type="monotone" dataKey="users" stroke="#8884d8" fillOpacity={1} fill="url(#colorUsers)" />
-                                <Area type="monotone" dataKey="active" stroke="#82ca9d" fillOpacity={1} fill="url(#colorActive)" />
+                                <Area yAxisId="left" type="monotone" dataKey="users" stroke="#8884d8" fillOpacity={1} fill="url(#colorUsers)" />
+                                <Area yAxisId="right" type="monotone" dataKey="active" stroke="#82ca9d" fillOpacity={1} fill="url(#colorActive)" />
                             </AreaChart>
                         </ResponsiveContainer>
                     </CardContent>
@@ -250,8 +252,9 @@ export default function Dashboard() {
                 {/* Revenue & Action Items */}
                 <div className="col-span-3 space-y-6">
                     {/* Revenue Card */}
-                    <Card className="bg-card border-border shadow-sm">
-                        <CardHeader>
+                    <Card className="glass-card border-white/10 shadow-lg relative overflow-hidden group">
+                        <div className="absolute inset-0 bg-gradient-to-br from-green-500/5 to-emerald-500/5 opacity-50"></div>
+                        <CardHeader className="relative z-10">
                             <CardTitle className="flex items-center justify-between">
                                 <span>Weekly Revenue</span>
                                 <DollarSign className="h-4 w-4 text-green-500" />
@@ -271,8 +274,9 @@ export default function Dashboard() {
                     </Card>
 
                     {/* Action Items */}
-                    <Card className="bg-card border-border shadow-sm">
-                        <CardHeader>
+                    <Card className="glass-card border-white/10 shadow-lg relative overflow-hidden">
+                        <div className="absolute inset-0 bg-gradient-to-br from-yellow-500/5 to-amber-500/5 opacity-50"></div>
+                        <CardHeader className="relative z-10">
                             <CardTitle className="flex items-center gap-2">
                                 <Zap className="h-5 w-5 text-yellow-500" />
                                 Action Items
@@ -304,8 +308,9 @@ export default function Dashboard() {
             {/* Content Grid */}
             <div className="grid gap-6 lg:grid-cols-3">
                 {/* Recent Activity Feed - Takes up 2 columns */}
-                <Card className="lg:col-span-2 bg-card border-border shadow-sm h-full">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2 border-b border-border/50">
+                <Card className="lg:col-span-2 glass-card border-white/10 shadow-lg relative overflow-hidden h-full">
+                    <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-cyan-500/5 opacity-50"></div>
+                    <CardHeader className="flex flex-row items-center justify-between pb-2 border-b border-border/10 relative z-10">
                         <CardTitle className="text-lg font-bold text-foreground flex items-center gap-2">
                             <Activity className="h-5 w-5 text-indigo-500" />
                             Recent Activity

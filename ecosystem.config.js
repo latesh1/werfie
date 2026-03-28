@@ -376,7 +376,7 @@ module.exports = {
             name: 'admin-backend',
             cwd: './adminBackend',
             script: 'node_modules/next/dist/bin/next',
-            args: ['start', '-p', '3012'],
+            args: ['dev', '-p', '3012'],
             instances: 1,
             exec_mode: 'fork',
             windowsHide: true,

@@ -11,7 +11,8 @@ export default function SpacesList({ onJoin }) {
         const fetchSpaces = async () => {
             try {
                 const data = await spacesAPI.getAllSpaces();
-                setSpaces(data);
+                const validArray = Array.isArray(data) ? data : (Array.isArray(data?.spaces) ? data.spaces : (Array.isArray(data?.data) ? data.data : []));
+                setSpaces(validArray);
             } catch (error) {
                 console.error("Failed to fetch spaces", error);
             } finally {
@@ -73,7 +74,7 @@ export default function SpacesList({ onJoin }) {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {spaces.length === 0 ? (
+                {!spaces || spaces.length === 0 ? (
                     <div className="col-span-full py-16 text-center bg-[#151515] rounded-3xl border border-white/5">
                         <Mic className="w-16 h-16 text-gray-600 mx-auto mb-4 opacity-50" />
                         <h3 className="text-xl font-semibold text-gray-300">No active spaces</h3>

@@ -1,8 +1,24 @@
 import { prisma } from '@/lib/prisma';
 import { apiSuccess, apiError } from '@/lib/api-response';
+import { createClient } from 'redis';
+
+const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379";
 
 export async function GET() {
+    let redisClient = null;
     try {
+        try {
+            redisClient = createClient({ url: REDIS_URL });
+            await redisClient.connect();
+            const cachedBody = await redisClient.get('stats:chart_data');
+            if (cachedBody) {
+                return apiSuccess(JSON.parse(cachedBody), 'Chart data fetched from cache');
+            }
+        } catch (e) {
+            console.warn('Redis connection failed for chart-data, falling back to database');
+            redisClient = null;
+        }
+
         const now = new Date();
         const last7Days = Array.from({ length: 7 }, (_, i) => {
             const d = new Date(now);
@@ -11,23 +27,26 @@ export async function GET() {
             return d;
         });
 
-        // 1. User Growth Data (Cumulative Simulation for 103.6K Scale)
+        // 1. User Growth Data (Cumulative Real Fetch)
         const userGrowthByDay = await Promise.all(last7Days.map(async (day, index) => {
-            const realCount = await prisma.user.count({
-                where: { createdAt: { lte: new Date(day.getTime() + 24 * 60 * 60 * 1000) } }
-            });
-            const realActive = await prisma.user.count({
-                where: { lastActiveAt: { gte: day, lt: new Date(day.getTime() + 24 * 60 * 60 * 1000) } }
-            });
+            const nextDay = new Date(day.getTime() + 24 * 60 * 60 * 1000);
+            
+            const countResult = await prisma.$queryRaw`
+                SELECT (
+                    (SELECT COUNT(*)::int FROM legacy.users WHERE created_at < ${nextDay}) + 
+                    (SELECT COUNT(*)::int FROM "User" WHERE "createdAt" < ${nextDay})
+                ) as total
+            ` as any[];
+            const realCount = countResult[0]?.total || 0;
 
-            // Adjust simulation so it looks realistic relative to 103.6k
-            const simulatedCount = realCount > 1000 ? realCount : (103550 + (index * 10)); // Slow growth simulation
-            const simulatedActive = realActive > 100 ? realActive : (4100 + (Math.sin(index) * 200)); // Sine wave for activity
+            const realActive = await prisma.user.count({
+                where: { lastActiveAt: { gte: day, lt: nextDay } }
+            });
 
             return {
                 name: day.toLocaleDateString('en-US', { weekday: 'short' }),
-                users: Math.floor(simulatedCount),
-                active: Math.floor(simulatedActive)
+                users: realCount,
+                active: realActive
             };
         }));
 
@@ -46,12 +65,20 @@ export async function GET() {
             };
         }));
 
-        return apiSuccess({
+        const responsePayload = {
             userGrowth: userGrowthByDay,
             revenue: revenueByDay
-        }, 'Chart data fetched successfully');
+        };
+
+        if (redisClient) {
+            await redisClient.set('stats:chart_data', JSON.stringify(responsePayload), { EX: 3600 });
+        }
+
+        return apiSuccess(responsePayload, 'Chart data fetched successfully');
     } catch (error: any) {
         console.error('Chart Data API Error:', error);
         return apiError('Internal Server Error', 500);
+    } finally {
+        if (redisClient) await redisClient.disconnect();
     }
 }

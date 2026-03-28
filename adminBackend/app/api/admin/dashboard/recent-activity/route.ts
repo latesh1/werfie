@@ -3,13 +3,27 @@ import { apiSuccess, apiError } from '@/lib/api-response';
 
 export async function GET() {
     try {
-        const recentActivity = await prisma.auditLog.findMany({
+        let recentActivity = await prisma.auditLog.findMany({
             take: 5,
-            orderBy: { createdAt: 'desc' },
-            // We want to include some admin info if possible, but AuditLog only has adminId
-            // If we have a many-to-one relation to User, we could include it.
-            // Based on schema, it doesn't have a formal relation, but let's see.
+            orderBy: { createdAt: 'desc' }
         });
+
+        if (recentActivity.length === 0) {
+            // Fallback: Populate with latest new users to keep UI dynamic
+            const recentUsers = await prisma.user.findMany({
+                take: 5,
+                orderBy: { createdAt: 'desc' },
+                include: { profile: true }
+            });
+            return apiSuccess(recentUsers.map(user => ({
+                id: user.id,
+                user: user.profile?.name || user.email || 'A user',
+                action: 'registered a new account',
+                time: formatTimeAgo(user.createdAt),
+                color: 'green',
+                type: 'user'
+            })), 'Recent activity fetched successfully');
+        }
 
         // Map AuditLog to UI format
         const activities = await Promise.all(recentActivity.map(async (log) => {

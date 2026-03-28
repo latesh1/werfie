@@ -22,6 +22,11 @@ export async function PATCH(
             return apiError(`Invalid role. Allowed: ${validRoles.join(', ')}`, 400);
         }
 
+        const isLegacyUser = !isNaN(Number(id)) && id.length < 20;
+        if (isLegacyUser) {
+            return apiError('Role modification is not supported for legacy accounts.', 400);
+        }
+
         const updatedUser = await prisma.user.update({
             where: { id },
             data: { role }

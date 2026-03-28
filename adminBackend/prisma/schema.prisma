@@ -96,19 +96,58 @@ model InstitutionalProfile {
 }
 
 model WorldLeader {
-  id              String               @id @default(uuid())
+  id              String   @id @default(uuid())
   institutionId   String
   leaderName      String
   title           String
   profileImage    String?
   region          String
   country         String
-  createdAt       DateTime             @default(now())
-  updatedAt       DateTime             @updatedAt
-  autoPushEnabled Boolean              @default(false)
-  priorityRank    Int                  @default(0)
-  verifiedStatus  Boolean              @default(false)
-  institution     InstitutionalProfile @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  autoPushEnabled Boolean  @default(false)
+  priorityRank    Int      @default(0)
+  verifiedStatus  Boolean  @default(false)
+
+  // Temporal Tracking Mechanics
+  tenureStart DateTime?
+  tenureEnd   DateTime?
+  termNumber  Int?
+
+  institution InstitutionalProfile @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+
+  // Graph Relational Pointers
+  relationsAsSource DiplomaticRelation[] @relation("SourceRelation")
+  relationsAsTarget DiplomaticRelation[] @relation("TargetRelation")
+  auditTrails       VerificationAudit[]  @relation("AuditPointer")
+}
+
+model DiplomaticRelation {
+  id           String      @id @default(uuid())
+  sourceId     String
+  targetId     String
+  relationType String // e.g. "alliance", "trade", "conflict"
+  status       String // e.g. "active", "suspended", "historical"
+  source       WorldLeader @relation("SourceRelation", fields: [sourceId], references: [id], onDelete: Cascade)
+  target       WorldLeader @relation("TargetRelation", fields: [targetId], references: [id], onDelete: Cascade)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([sourceId, targetId, relationType])
+  @@index([sourceId])
+  @@index([targetId])
+}
+
+model VerificationAudit {
+  id        String      @id @default(uuid())
+  leaderId  String
+  action    String // VERIFIED, REJECTED, PRIORITY_ADJUSTED, TENURE_MODIFIED
+  adminId   String
+  reason    String?
+  createdAt DateTime    @default(now())
+  leader    WorldLeader @relation("AuditPointer", fields: [leaderId], references: [id], onDelete: Cascade)
+
+  @@index([leaderId])
 }
 
 model EnterpriseUser {
@@ -1010,4 +1049,19 @@ model SpaceParticipant {
 
   @@unique([spaceId, userId])
   @@index([spaceId])
+}
+
+model AnalyticsEvent {
+  id        String   @id @default(uuid())
+  type      String
+  postId    String?
+  userId    String?
+  sourceIp  String?
+  userAgent String?
+  location  String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([type, createdAt])
+  @@index([postId, createdAt])
 }

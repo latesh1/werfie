@@ -4,6 +4,9 @@ import { generateAccessToken, generateRefreshToken } from '@/lib/jwt'
 import { apiSuccess, apiError } from '@/lib/api-response'
 import bcrypt from 'bcrypt'
 import { z } from 'zod'
+import { createClient } from 'redis'
+
+const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379";
 
 const registerSchema = z.object({
     email: z.string().email(),
@@ -14,7 +17,16 @@ const registerSchema = z.object({
 })
 
 export async function POST(request) {
+    let redisClient = null;
     try {
+        // Init Redis for real-time tracking (Shared State Bus)
+        try {
+            redisClient = createClient({ url: REDIS_URL });
+            await redisClient.connect();
+        } catch (e) {
+            console.warn("Redis not available for registration counter");
+        }
+
         let body
         try {
             body = await request.json()
@@ -64,6 +76,15 @@ export async function POST(request) {
             }
         })
 
+        // 1. Transactional Consistent Counter (Redis)
+        if (redisClient) {
+            try {
+                await redisClient.incr('stats:total_users');
+            } catch (e) {
+                console.error("Failed to increment redis counter", e.message);
+            }
+        }
+
         // Generate tokens
         const accessToken = await generateAccessToken(user.id, user.email)
         const refreshToken = await generateRefreshToken(user.id, user.email)
@@ -83,17 +104,32 @@ export async function POST(request) {
         // Publish user.registered event with name and handle
         console.log('Event: user.registered', { userId: user.id, email, name, handle })
 
-        // Real-time broadcast to Admin Dashboard (non-blocking)
+        // 2. Real-time broadcast (via Shared State Bus / Redis)
         try {
-            fetch('http://127.0.0.1:3013/api/internal/emit', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    event: 'admin_dashboard_update',
-                    data: { type: 'USER_REGISTERED', user: { id: user.id, name, email, handle, time: new Date().toISOString() } },
-                    room: 'admin:dashboard'
-                })
-            }).catch(emitError => console.error('Failed to emit registration to dashboard:', emitError.message));
+            const eventPayload = {
+                type: 'USER_REGISTERED',
+                user: { id: user.id, name, email, handle, time: new Date().toISOString() }
+            };
+
+            if (redisClient) {
+                // Publish to shared channel for all instances
+                await redisClient.publish('dashboard_events', JSON.stringify({
+                    type: 'admin_dashboard_update',
+                    payload: eventPayload,
+                    propagateTo: ['admin']
+                }));
+            } else {
+                // Fallback to local socket emit if Redis isn't there
+                fetch('http://127.0.0.1:3013/api/internal/emit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        event: 'admin_dashboard_update',
+                        data: eventPayload,
+                        propagateTo: ['admin']
+                    })
+                }).catch(() => {});
+            }
         } catch (err) {
             console.error('Emit processing error', err);
         }

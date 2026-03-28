@@ -10,7 +10,7 @@ const cors = require('cors');
 const swaggerUi = require('swagger-ui-express');
 
 const dev = process.env.NODE_ENV !== 'production';
-const hostname = 'localhost';
+const hostname = '0.0.0.0';
 const port = 3001;
 
 // Service targets - use env vars for flexibility, fallback to defaults

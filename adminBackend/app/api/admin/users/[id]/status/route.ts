@@ -20,10 +20,19 @@ export async function PATCH(
             return apiError('Invalid status. Use ACTIVE or SUSPENDED', 400);
         }
 
-        const updatedUser = await prisma.user.update({
-            where: { id },
-            data: { status }
-        });
+        const isLegacyUser = !isNaN(Number(id)) && id.length < 20;
+
+        let updatedUser;
+        if (isLegacyUser) {
+            const isBlock = status === 'SUSPENDED';
+            await prisma.$executeRaw`UPDATE legacy.users SET is_block = ${isBlock} WHERE id = ${parseInt(id)}`;
+            updatedUser = { id, status };
+        } else {
+            updatedUser = await prisma.user.update({
+                where: { id },
+                data: { status }
+            });
+        }
 
         console.log(`[AUDIT] Admin ${adminId} updated status of ${id} to ${status}`);
 

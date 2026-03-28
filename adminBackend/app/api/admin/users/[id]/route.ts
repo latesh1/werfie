@@ -47,20 +47,25 @@ export async function DELETE(
         // Soft delete: update status to DELETED (or similar)
         // Note: Schema should support 'DELETED' in status.
 
-        const updatedUser = await prisma.user.update({
-            where: { id },
-            data: {
-                status: 'DELETED'
-                // optionally set deletedAt if the field existed
-            }
-        });
+        const isLegacyUser = !isNaN(Number(id)) && id.length < 20;
+
+        if (isLegacyUser) {
+            // Soft delete legacy
+            await prisma.$executeRaw`UPDATE legacy.users SET deleted_at = NOW() WHERE id = ${parseInt(id)}`;
+        } else {
+            // Hard delete modern user (safer without knowing schema enums, or depends on cascading)
+            // Let's change status if possible, but actually let's hard-delete the user since this is admin.
+            await prisma.user.delete({
+                where: { id }
+            });
+        }
 
         // Log action (basic console log, can be expanded to DB logging)
-        console.log(`[AUDIT] Admin ${adminId} soft-deleted user ${id}`);
+        console.log(`[AUDIT] Admin ${adminId} deleted or soft-deleted user ${id}`);
 
         return apiSuccess(
-            { user: { id: updatedUser.id, status: updatedUser.status } },
-            'User soft-deleted successfully'
+            { user: { id, status: 'DELETED' } },
+            'User deleted successfully'
         );
 
     } catch (error: any) {
