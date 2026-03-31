@@ -1,18 +1,3 @@
-/**
- * Main Layout Component
- * 
- * The primary layout wrapper for the application that provides the three-column structure:
- * - Left: Navigation sidebar (always visible)
- * - Center: Main content area (variable width based on route)
- * - Right: Trending/suggestions sidebar (conditionally hidden)
- * 
- * Layout Behavior:
- * - Chat and Werfie AI pages: Full-width content (no right sidebar)
- * - Other pages: Standard 600px content width with right sidebar
- * 
- * @component
- */
-
 import { Outlet, useLocation } from "react-router-dom"
 import { Sidebar } from "./sidebar"
 import { RightSidebar } from "./right-sidebar"
@@ -39,22 +24,26 @@ export default function MainLayout() {
                              location.pathname === "/debate" ||
                              location.pathname.startsWith("/debate/")
 
+    // Special case for Spaces: wide layout even if right sidebar exists
+    const isSpacesPage = location.pathname === "/spaces";
+
     return (
         // Outer container: centers content and applies theme colors
         <div className="flex flex-col min-h-screen bg-background text-foreground selection:bg-primary/30">
             <CrisisBanner />
-            {/* Inner container: max-width 1300px, three-column flex layout */}
-            <div className="w-full max-w-[1300px] flex items-start mx-auto">
-                {/* Left column: Navigation sidebar (88px collapsed, 275px expanded) */}
+            {/* Increased parent max-width to allow wider center column */}
+            <div className={`w-full ${isSpacesPage ? 'max-w-[1600px]' : 'max-w-[1300px]'} flex items-start mx-auto transition-all duration-500`}>
+                {/* Left column: Navigation sidebar */}
                 <Sidebar />
 
                 {/* Center column: Main content area with dynamic width */}
-                <main className={`flex-1 ${hideRightSidebar ? 'max-w-full' : 'max-w-[600px]'} min-h-screen border-r border-l border-border/50`}>
+                {/* Increased max-width for Spaces page to fulfill 80% relative width request */}
+                <main className={`flex-1 ${hideRightSidebar ? 'max-w-full' : isSpacesPage ? 'max-w-[1000px]' : 'max-w-[600px]'} min-h-screen border-r border-l border-border/50`}>
                     {/* React Router outlet - renders current route's component */}
                     <Outlet />
                 </main>
 
-                {/* Right column: Trending/suggestions sidebar (conditionally rendered) */}
+                {/* Right column: Trending/suggestions sidebar */}
                 {!hideRightSidebar && <RightSidebar />}
             </div>
         </div>

@@ -1,6 +1,6 @@
 import { io } from "socket.io-client"
 
-// Use '' for same-origin when unset (Vite proxy handles /api; works via IP e.g. 192.168.1.37:5173)
+// Use '' for same-origin when unset (Vite proxy handles /api; works via IP e.g. 192.168.1.103:5173)
 const API_URL = import.meta.env.VITE_API_URL || ''
 const MESSAGING_URL = import.meta.env.VITE_MESSAGING_URL || API_URL
 

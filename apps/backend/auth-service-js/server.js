@@ -136,7 +136,7 @@ mainServer.all('/api/communities*', (req, res) => {
 });
 mainServer.all('/api/spaces*', (req, res) => {
     injectUserFromToken(req);
-    proxy.web(req, res, { target: 'http://127.0.0.1:3003' });
+    proxy.web(req, res, { target: 'http://127.0.0.1:3015' });
 });
 mainServer.all('/api/lists*', (req, res) => {
     injectUserFromToken(req);
@@ -213,9 +213,30 @@ mainServer.all('/api/notifications*', (req, res) => {
     proxy.web(req, res, { target: 'http://127.0.0.1:3003' });
 });
 
-// Timeline (content service) – verify JWT and inject x-user-id for /api/timeline/home etc.
+// Content Service Proxy (port 3003)
+mainServer.all('/api/posts*', (req, res) => {
+    injectUserFromToken(req);
+    proxy.web(req, res, { target: 'http://127.0.0.1:3003' });
+});
+
 mainServer.all('/api/timeline*', (req, res) => {
     injectUserFromToken(req);
+    proxy.web(req, res, { target: 'http://127.0.0.1:3003' });
+});
+
+mainServer.all('/api/trends*', (req, res) => {
+    proxy.web(req, res, { target: 'http://127.0.0.1:3003' });
+});
+
+mainServer.all('/api/explore*', (req, res) => {
+    proxy.web(req, res, { target: 'http://127.0.0.1:3003' });
+});
+
+mainServer.all('/api/communities*', (req, res) => {
+    proxy.web(req, res, { target: 'http://127.0.0.1:3003' });
+});
+
+mainServer.all('/api/search*', (req, res) => {
     proxy.web(req, res, { target: 'http://127.0.0.1:3003' });
 });
 
@@ -240,6 +261,7 @@ const microservices = [
     { path: '/api/moderation', port: 3010 },
     { path: '/api/settings', port: 3011 },
     { path: '/api/monetization', port: 3014 },
+    { path: '/api/spaces', port: 3015 },
 ];
 
 microservices.forEach(svc => {

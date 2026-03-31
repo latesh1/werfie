@@ -395,9 +395,14 @@ router.get('/:id/raised-hands', auth, async (req, res) => {
     }
 });
 
-// ─── Admin: DELETE /spaces/:id ─── Force-end space (admin)
+// ─── Admin: DELETE /spaces/:id ─── Force-end space (admin only)
 router.delete('/:id', auth, async (req, res) => {
     try {
+        console.log(`[Admin Space Control] User ${req.user.userId} attempting to end space ${req.params.id}. Role: ${req.user.role}`);
+        if (req.user.role !== 'admin' && req.user.type !== 'admin') {
+            return res.status(403).json({ error: 'Permission denied. Admin only.' });
+        }
+
         const space = await prisma.audioSpace.findUnique({ where: { id: req.params.id } });
         if (!space) return res.status(404).json({ error: 'Space not found' });
 

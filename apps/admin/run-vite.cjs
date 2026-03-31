@@ -3,7 +3,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 
 const vitePath = path.join(__dirname, 'node_modules', 'vite', 'bin', 'vite.js');
-const child = spawn(process.execPath, [vitePath, '--port', '5174', '--host'], {
+const child = spawn(process.execPath, [vitePath, '--port', '5174'], {
   stdio: 'inherit',
   cwd: __dirname,
   env: { ...process.env, FORCE_COLOR: '1' }

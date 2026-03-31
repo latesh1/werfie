@@ -1,23 +1,45 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ShieldAlert, CheckCircle, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import * as contentService from '@/services/contentService';
+import { useRefreshOnFocus } from '@/hooks/useRefreshOnFocus';
 
 export default function AppealsPage() {
-    const [appeals, setAppeals] = useState([
-        { id: 1, user: '@john_doe', type: 'Account Suspension', reason: 'Violation of hate speech policy', date: '2024-01-15', status: 'Pending' },
-        { id: 2, user: '@crypto_king', type: 'Post Removal', reason: 'Spam / Scam', date: '2024-01-14', status: 'Rejected' },
-        { id: 3, user: '@art_lover', type: 'Copyright Strike', reason: 'Disputed ownership', date: '2024-01-12', status: 'Approved' },
-        { id: 4, user: '@news_daily', type: 'Shadowban', reason: 'Automated flag error', date: '2024-01-10', status: 'Pending' },
-        { id: 5, user: '@tech_guru', type: 'Account Lock', reason: 'Suspicious login activity', date: '2024-01-08', status: 'Approved' },
-    ]);
+    const [appeals, setAppeals] = useState([]);
+    const [loading, setLoading] = useState(true);
 
-    const handleAction = (id, action) => {
-        setAppeals(appeals.map(a => a.id === id ? { ...a, status: action === 'approve' ? 'Approved' : 'Rejected' } : a));
-        toast.success(`Appeal ${action === 'approve' ? 'approved' : 'rejected'}`);
+    const fetchAppeals = useCallback(async () => {
+        setLoading(true);
+        try {
+            const data = await contentService.getAppeals();
+            setAppeals(Array.isArray(data) ? data : data?.data ?? []);
+        } catch (error) {
+            console.error('Failed to fetch appeals:', error);
+            toast.error('Failed to fetch processing appeals queue.');
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        fetchAppeals();
+    }, [fetchAppeals]);
+
+    useRefreshOnFocus(fetchAppeals);
+
+    const handleAction = async (id, action) => {
+        const targetStatus = action === 'approve' ? 'Approved' : 'Rejected';
+        try {
+            await contentService.updateAppealStatus(id, targetStatus);
+            toast.success(`Appeal ${targetStatus.toLowerCase()}!`);
+            fetchAppeals();
+        } catch (error) {
+            toast.error(`Failed to ${action} the appeal. Ensure server is connected.`);
+        }
     };
 
     return (
@@ -45,26 +67,34 @@ export default function AppealsPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {appeals.map((appeal) => (
+                            {loading ? (
+                                <TableRow>
+                                    <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">Loading Appeals...</TableCell>
+                                </TableRow>
+                            ) : appeals.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">No appeals pending at this moment.</TableCell>
+                                </TableRow>
+                            ) : appeals.map((appeal) => (
                                 <TableRow key={appeal.id} className="border-border hover:bg-muted/50">
-                                    <TableCell className="font-medium text-foreground">{appeal.user}</TableCell>
-                                    <TableCell className="text-foreground">{appeal.type}</TableCell>
+                                    <TableCell className="font-medium text-foreground">{appeal.user?.handle || appeal.user || 'Unknown User'}</TableCell>
+                                    <TableCell className="text-foreground">{appeal.type || 'Moderation Action'}</TableCell>
                                     <TableCell className="text-muted-foreground">{appeal.reason}</TableCell>
-                                    <TableCell className="text-muted-foreground">{appeal.date}</TableCell>
+                                    <TableCell className="text-muted-foreground">{appeal.createdAt ? new Date(appeal.createdAt).toLocaleDateString() : appeal.date || 'Recent'}</TableCell>
                                     <TableCell>
                                         <Badge
                                             className={`
                                                 ${appeal.status === 'Approved' ? 'bg-green-500/10 text-green-500 hover:bg-green-500/20' : ''}
                                                 ${appeal.status === 'Rejected' ? 'bg-red-500/10 text-red-500 hover:bg-red-500/20' : ''}
-                                                ${appeal.status === 'Pending' ? 'bg-yellow-500/10 text-yellow-500 hover:bg-yellow-500/20' : ''}
+                                                ${(appeal.status === 'Pending' || !appeal.status) ? 'bg-yellow-500/10 text-yellow-500 hover:bg-yellow-500/20' : ''}
                                                 border-none
                                             `}
                                         >
-                                            {appeal.status}
+                                            {appeal.status || 'Pending'}
                                         </Badge>
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        {appeal.status === 'Pending' && (
+                                        {(appeal.status === 'Pending' || !appeal.status) && (
                                             <div className="flex justify-end gap-2">
                                                 <Button
                                                     size="sm"

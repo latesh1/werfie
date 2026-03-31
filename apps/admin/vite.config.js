@@ -15,8 +15,14 @@ export default defineConfig({
     },
   },
   server: {
-    host: true,
-    port: 5175,
-    allowedHosts: ['werfie.ai', 'localhost', '127.0.0.1', '.werfie.ai', '192.168.1.8'],
+    host: 'localhost',
+    port: 5174,
+    allowedHosts: ['werfie.ai', 'localhost', '127.0.0.1', '.werfie.ai', '192.168.1.103'],
+    proxy: {
+       '/api': {
+         target: 'http://127.0.0.1:3012',
+         changeOrigin: true,
+       }
+    }
   },
 })

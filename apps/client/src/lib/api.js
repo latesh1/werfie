@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-// Use explicit origin when unset - ensures API works when accessing via IP (e.g. 192.168.1.37:5173)
+// Use explicit origin when unset - ensures API works when accessing via IP (e.g. 192.168.1.103:5173)
 // Vite proxy forwards /api to gateway; window.location.origin matches page URL
 const getApiBase = () => {
   if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL

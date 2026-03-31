@@ -5,12 +5,24 @@ import { apiSuccess, apiError } from '@/lib/api-response';
 export async function GET(req: NextRequest) {
     try {
         const { searchParams } = new URL(req.url);
+        const filter = searchParams.get('filter') || 'all';
         const page = parseInt(searchParams.get('page') || '1');
         const limit = parseInt(searchParams.get('limit') || '50');
         const skip = (page - 1) * limit;
 
         // Base where clause
         let where: any = {};
+
+        // "reported" means: posts that have at least one report record
+        if (filter === 'reported') {
+            const reportedTargets = await prisma.report.groupBy({
+                by: ['targetId'],
+                where: { targetType: 'post' },
+                _count: { id: true }
+            });
+            const reportedPostIds = reportedTargets.map(r => r.targetId);
+            where = { id: { in: reportedPostIds } };
+        }
         
         const [postsData, totalCount] = await Promise.all([
             prisma.post.findMany({
@@ -25,9 +37,9 @@ export async function GET(req: NextRequest) {
                 },
                 take: limit,
                 skip: skip,
-                orderBy: { createdAt: 'desc' }
+                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]
             }),
-            prisma.post.count({ where: {} })
+            prisma.post.count({ where })
         ]);
 
         console.log(`[API Posts] Found ${postsData.length} posts for current page. Total posts in DB: ${totalCount}`);

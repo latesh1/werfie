@@ -1,9 +1,14 @@
 import api from '@/lib/axios';
 
 export const spaceService = {
-    getAllSpaces: async () => {
-        const { data } = await api.get('/admin/spaces');
+    getAllSpaces: async (status = 'all') => {
+        const { data } = await api.get(`/admin/spaces?status=${status}`);
         return data?.data || data || [];
+    },
+
+    scheduleSpace: async (spaceData) => {
+        const { data } = await api.post('/admin/spaces', spaceData);
+        return data?.data || data;
     },
 
     cancelSpace: async (spaceId) => {
@@ -12,7 +17,8 @@ export const spaceService = {
     },
 
     deleteSpace: async (spaceId) => {
-        const { data } = await api.delete(`/api/spaces/${spaceId}`);
+        // Admin calls its own DELETE route for hard delete
+        const { data } = await api.delete(`/admin/spaces/${spaceId}`);
         return data;
     }
 };

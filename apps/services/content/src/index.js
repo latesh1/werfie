@@ -550,10 +550,13 @@ app.get('/scheduled', authenticateToken, async (req, res) => {
 app.get('/timeline/home', authenticateToken, async (req, res) => {
     try {
         const currentUserId = req.user?.userId || req.user?.id;
+        const { limit, cursor } = req.query;
+        const take = Math.min(parseInt(limit || '20', 10) || 20, 50);
         const posts = await prisma.post.findMany({
             where: publishedPostFilter(),
-            take: 20,
-            orderBy: { createdAt: 'desc' },
+            take,
+            ...(cursor ? { cursor: { id: String(cursor) }, skip: 1 } : {}),
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
             include: {
                 user: { include: { profile: true } },
                 media: true,
@@ -562,7 +565,8 @@ app.get('/timeline/home', authenticateToken, async (req, res) => {
                 bookmarks: { where: { userId: currentUserId || '' }, select: { id: true } }
             }
         });
-        res.json({ posts });
+        const nextCursor = posts.length > 0 ? posts[posts.length - 1].id : null;
+        res.json({ posts, nextCursor, hasMore: posts.length === take });
     } catch (error) {
         console.error('Timeline Error:', error);
         res.status(500).json({ error: 'Failed to fetch timeline', details: error.message });
@@ -675,12 +679,14 @@ app.get('/communities', async (req, res) => {
 app.get('/', authenticateToken, async (req, res) => {
     console.log(`[ContentService] GET / posts hit. User: ${req.user?.userId}`);
     try {
-        const { userId, repliesOnly } = req.query;
+        const { userId, repliesOnly, limit, cursor } = req.query;
         const currentUserId = req.user?.userId || req.user?.id;
 
         if (!currentUserId) {
             return res.status(401).json({ error: 'Unauthorized' });
         }
+
+        const take = Math.min(parseInt(limit || '20', 10) || 20, 50);
 
         const where = { ...publishedPostFilter() };
         if (userId) where.userId = userId;
@@ -690,8 +696,9 @@ app.get('/', authenticateToken, async (req, res) => {
 
         const posts = await prisma.post.findMany({
             where,
-            take: 20,
-            orderBy: { createdAt: 'desc' },
+            take,
+            ...(cursor ? { cursor: { id: String(cursor) }, skip: 1 } : {}),
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
             include: {
                 user: { include: { profile: true } },
                 media: true,
@@ -701,7 +708,8 @@ app.get('/', authenticateToken, async (req, res) => {
             }
         });
 
-        res.json({ posts });
+        const nextCursor = posts.length > 0 ? posts[posts.length - 1].id : null;
+        res.json({ posts, nextCursor, hasMore: posts.length === take });
     } catch (error) {
         console.error('[ContentService] Feed Error:', error);
         res.status(500).json({ error: 'Failed' });
@@ -712,6 +720,8 @@ app.get('/', authenticateToken, async (req, res) => {
 app.get('/following', authenticateToken, async (req, res) => {
     try {
         const currentUserId = req.user.userId;
+        const { limit, cursor } = req.query;
+        const take = Math.min(parseInt(limit || '20', 10) || 20, 50);
 
         // Get list of users the current user is following
         const following = await prisma.follow.findMany({
@@ -726,8 +736,9 @@ app.get('/following', authenticateToken, async (req, res) => {
                 ...publishedPostFilter(),
                 userId: { in: followingIds }
             },
-            take: 20,
-            orderBy: { createdAt: 'desc' },
+            take,
+            ...(cursor ? { cursor: { id: String(cursor) }, skip: 1 } : {}),
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
             include: {
                 user: { include: { profile: true } },
                 media: true,
@@ -755,7 +766,8 @@ app.get('/following', authenticateToken, async (req, res) => {
             return post;
         });
 
-        res.json({ posts: safePosts });
+        const nextCursor = safePosts.length > 0 ? safePosts[safePosts.length - 1].id : null;
+        res.json({ posts: safePosts, nextCursor, hasMore: safePosts.length === take });
     } catch (error) {
         console.error('Following Feed Error:', error);
         res.status(500).json({ error: 'Failed to fetch following feed' });

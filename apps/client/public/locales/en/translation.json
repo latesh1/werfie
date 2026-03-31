@@ -7,7 +7,6 @@
     "account": "Account",
     "privacy_safety": "Privacy and Safety",
     "display": "Display",
-    "notifications": "Notifications",
     "data_usage": "Data Usage",
     "dark_mode": "Dark mode",
     "feed": {
@@ -68,6 +67,7 @@
         "explore": "Explore",
         "notifications": "Notifications",
         "werfie_ai": "Werfie AI",
+        "spaces": "Spaces",
         "follow": "Follow",
         "chat": "Chat",
         "profile": "Profile",

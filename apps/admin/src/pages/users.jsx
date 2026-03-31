@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { io } from 'socket.io-client';
 import { toast } from 'sonner';
 import * as userService from '@/services/userService';
@@ -44,7 +45,12 @@ export default function UsersPage() {
     const [limit, setLimit] = useState(10);
     const [totalUsers, setTotalUsers] = useState(0);
 
+    const [showAllUsers, setShowAllUsers] = useState(false);
+    const [allUsers, setAllUsers] = useState([]);
+    const [allUsersLoading, setAllUsersLoading] = useState(false);
+
     const fetchUsers = useCallback(async () => {
+        if (showAllUsers) return;
         setLoading(true);
         try {
             const data = await userService.getUsers(currentPage, limit, search);
@@ -63,10 +69,46 @@ export default function UsersPage() {
         } finally {
             setLoading(false);
         }
-    }, [search, currentPage]);
+    }, [search, currentPage, limit, showAllUsers]);
+
+    const loadAllUsers = useCallback(async () => {
+        setShowAllUsers(true);
+        setAllUsersLoading(true);
+        try {
+            const meta = await userService.getUsers(1, 1, search);
+            const rawMeta = meta?.data ?? meta;
+            const total = rawMeta?.pagination?.totalUsers ?? 0;
+
+            if (!total) {
+                setAllUsers([]);
+                setTotalUsers(0);
+                setTotalPages(1);
+                setShowAllUsers(false);
+                return;
+            }
+
+            const data = await userService.getUsers(1, total, search);
+            const rawData = data?.data ?? data;
+            const usersList = rawData?.users ?? [];
+            const pagination = rawData?.pagination;
+
+            setAllUsers(usersList);
+            setTotalUsers(pagination?.totalUsers ?? total);
+            setTotalPages(1);
+            setCurrentPage(1);
+            setShowAllUsers(true);
+        } catch (error) {
+            console.error(error);
+            toast.error('Failed to load all users');
+            setShowAllUsers(false);
+        } finally {
+            setAllUsersLoading(false);
+        }
+    }, [search]);
 
     useEffect(() => {
         setCurrentPage(1);
+        setShowAllUsers(false);
     }, [search]);
 
     useEffect(() => {
@@ -74,7 +116,15 @@ export default function UsersPage() {
         return () => clearTimeout(timer);
     }, [fetchUsers, limit]);
 
-    useRefreshOnFocus(fetchUsers);
+    const refresh = useCallback(() => {
+        if (showAllUsers) {
+            loadAllUsers();
+        } else {
+            fetchUsers();
+        }
+    }, [showAllUsers, loadAllUsers, fetchUsers]);
+
+    useRefreshOnFocus(refresh);
 
     // Real-time Activity Tracking
     useEffect(() => {
@@ -98,7 +148,11 @@ export default function UsersPage() {
                 // Refresh list if on first page
                 setCurrentPage(prev => {
                     if (prev === 1) {
-                        fetchUsers();
+                        if (showAllUsers) {
+                            loadAllUsers();
+                        } else {
+                            fetchUsers();
+                        }
                     }
                     return prev;
                 });
@@ -108,7 +162,7 @@ export default function UsersPage() {
         return () => {
             socket.disconnect();
         };
-    }, []);
+    }, [fetchUsers, loadAllUsers, showAllUsers]);
 
     const handleAction = async (userId, action, value) => {
         try {
@@ -124,7 +178,11 @@ export default function UsersPage() {
             }
             
             // Refresh list
-            fetchUsers();
+            if (showAllUsers) {
+                loadAllUsers();
+            } else {
+                fetchUsers();
+            }
         } catch (error) {
             console.error('Action failed:', error);
             alert('Failed to update user');
@@ -154,6 +212,166 @@ export default function UsersPage() {
         }
     };
 
+    function UsersVirtualizedList({ usersList }) {
+        const parentRef = useRef(null);
+
+        const rowVirtualizer = useVirtualizer({
+            count: usersList.length,
+            getScrollElement: () => parentRef.current,
+            estimateSize: () => 112,
+            overscan: 6,
+        });
+
+        const virtualItems = rowVirtualizer.getVirtualItems();
+
+        return (
+            <div className="relative z-10">
+                <div className="sticky top-0 z-10 bg-muted/20 backdrop-blur">
+                    <div className="grid grid-cols-[280px_220px_170px_160px_120px_230px_1fr] px-4 py-3 text-xs font-semibold text-foreground/80 tracking-wide border-b border-border/10">
+                        <div>Identity</div>
+                        <div>Account</div>
+                        <div>Access Role</div>
+                        <div>Status</div>
+                        <div className="text-center">Verified</div>
+                        <div>Onboarded</div>
+                        <div className="text-right">Control</div>
+                    </div>
+                </div>
+
+                <div ref={parentRef} className="h-[75vh] overflow-auto">
+                    <div
+                        style={{
+                            height: `${rowVirtualizer.getTotalSize()}px`,
+                            position: 'relative',
+                            width: '100%',
+                        }}
+                    >
+                        {virtualItems.map((virtualRow) => {
+                            const user = usersList[virtualRow.index];
+
+                            return (
+                                <div
+                                    key={user.id}
+                                    style={{
+                                        position: 'absolute',
+                                        top: 0,
+                                        left: 0,
+                                        width: '100%',
+                                        transform: `translateY(${virtualRow.start}px)`,
+                                    }}
+                                >
+                                    <div className="grid grid-cols-[280px_220px_170px_160px_120px_230px_1fr] items-center px-4 py-3 border-b border-border/5 hover:bg-white/5 transition-colors">
+                                        <div className="font-medium">
+                                            <div className="flex items-center gap-3">
+                                                <Avatar className="h-10 w-10 border border-white/10 shadow-md transition-transform hover:scale-105">
+                                                    <AvatarImage src={user.profile?.avatar} />
+                                                    <AvatarFallback className="bg-indigo-500/20 text-indigo-400 font-bold">
+                                                        {user.profile?.name?.charAt(0) || user.email.charAt(0)}
+                                                    </AvatarFallback>
+                                                </Avatar>
+                                                <div className="flex flex-col min-w-0">
+                                                    <span className="font-bold text-foreground/90 tracking-tight truncate">{user.profile?.name || 'Unknown'}</span>
+                                                    <span className="text-xs font-medium text-muted-foreground/70 truncate">
+                                                        @{user.profile?.handle || user.email.split('@')[0]}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="text-sm text-foreground/80 truncate">{user.email}</div>
+                                        <div>{getRoleBadge(user.role)}</div>
+                                        <div>{getStatusBadge(user.status)}</div>
+
+                                        <div className="text-center">
+                                            {user.isVerified ? (
+                                                <div className="flex justify-center transition-transform hover:scale-125 hover:rotate-6">
+                                                    <svg className="w-5 h-5 text-blue-400 drop-shadow-[0_0_8px_rgba(96,165,250,0.8)]" fill="currentColor" viewBox="0 0 24 24">
+                                                        <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z" />
+                                                    </svg>
+                                                </div>
+                                            ) : (
+                                                <div className="flex justify-center">
+                                                    <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/30"></span>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        <div className="text-sm font-medium text-foreground/70 truncate">
+                                            {new Date(user.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                                        </div>
+
+                                        <div className="text-right">
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="ghost" className="h-8 w-8 p-0 border border-transparent hover:border-white/10 hover:bg-white/5 data-[state=open]:bg-white/10">
+                                                        <span className="sr-only">Open menu</span>
+                                                        <MoreHorizontal className="h-4 w-4" />
+                                                    </Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end" className="glass-card border-white/10 shadow-2xl rounded-xl w-56 animate-in fade-in zoom-in-95 data-[side=bottom]:slide-in-from-top-2">
+                                                    <DropdownMenuLabel className="font-bold text-xs uppercase text-muted-foreground tracking-widest pl-3">Identity Actions</DropdownMenuLabel>
+                                                    <DropdownMenuItem onClick={() => openProfile(user)} className="cursor-pointer focus:bg-white/5 pl-3">
+                                                        <Eye className="mr-2 h-4 w-4 text-indigo-400" /> Inspect Profile
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuSeparator className="bg-white/10" />
+
+                                                    <DropdownMenuLabel className="font-bold text-xs uppercase text-muted-foreground tracking-widest pl-3">Trust & Safety</DropdownMenuLabel>
+                                                    {user.isVerified ? (
+                                                        <DropdownMenuItem onClick={() => handleAction(user.id, 'verify', false)} className="cursor-pointer focus:bg-red-500/10 focus:text-red-500 pl-3">
+                                                            <Shield className="mr-2 h-4 w-4" /> Revoke Verification
+                                                        </DropdownMenuItem>
+                                                    ) : (
+                                                        <DropdownMenuItem onClick={() => handleAction(user.id, 'verify', true)} className="cursor-pointer focus:bg-blue-500/10 focus:text-blue-500 pl-3">
+                                                            <CheckCircle className="mr-2 h-4 w-4" /> Verify User
+                                                        </DropdownMenuItem>
+                                                    )}
+
+                                                    <DropdownMenuSeparator className="bg-white/10" />
+
+                                                    <DropdownMenuLabel className="font-bold text-xs uppercase text-muted-foreground tracking-widest pl-3">Access Status</DropdownMenuLabel>
+                                                    {user.status !== 'ACTIVE' && (
+                                                        <DropdownMenuItem onClick={() => handleAction(user.id, 'status', 'ACTIVE')} className="cursor-pointer focus:bg-emerald-500/10 focus:text-emerald-500 pl-3">
+                                                            <CheckCircle className="mr-2 h-4 w-4" /> Reactivate Account
+                                                        </DropdownMenuItem>
+                                                    )}
+                                                    {user.status !== 'SUSPENDED' && (
+                                                        <DropdownMenuItem onClick={() => handleAction(user.id, 'status', 'SUSPENDED')} className="cursor-pointer focus:bg-orange-500/10 focus:text-orange-500 pl-3">
+                                                            <Ban className="mr-2 h-4 w-4" /> Suspend Account
+                                                        </DropdownMenuItem>
+                                                    )}
+
+                                                    <DropdownMenuSeparator className="bg-white/10" />
+                                                    <DropdownMenuLabel className="font-bold text-xs uppercase text-muted-foreground tracking-widest pl-3">Privileges</DropdownMenuLabel>
+                                                    <DropdownMenuItem onClick={() => handleAction(user.id, 'role', 'USER')} className="cursor-pointer focus:bg-white/10 pl-3">
+                                                        Assign Standard User
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem onClick={() => handleAction(user.id, 'role', 'MODERATOR')} className="cursor-pointer focus:bg-white/10 pl-3">
+                                                        Assign Moderator
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem onClick={() => handleAction(user.id, 'role', 'ADMIN')} className="cursor-pointer focus:bg-white/10 pl-3">
+                                                        Assign Administrator
+                                                    </DropdownMenuItem>
+
+                                                    <DropdownMenuSeparator className="bg-white/10" />
+                                                    <DropdownMenuItem
+                                                        onClick={() => handleAction(user.id, 'delete')}
+                                                        className="cursor-pointer focus:bg-red-500/20 text-red-500 focus:text-red-500 font-bold pl-3"
+                                                    >
+                                                        <Trash2 className="mr-2 h-4 w-4" /> Terminate Account
+                                                    </DropdownMenuItem>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="space-y-8 animate-in fade-in zoom-in-95 duration-500 pb-10">
             <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -164,9 +382,26 @@ export default function UsersPage() {
                     <p className="text-muted-foreground mt-1 text-sm">Targeted control and moderation over your entire user base.</p>
                 </div>
                 <div className="flex items-center gap-3">
-                    <Button variant="outline" size="sm" onClick={fetchUsers} disabled={loading} className="glass-card border-white/10 hover:bg-white/10 transition-all">
-                        <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin text-blue-400' : 'text-blue-500'}`} />
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={showAllUsers ? loadAllUsers : fetchUsers}
+                        disabled={showAllUsers ? allUsersLoading : loading}
+                        className="glass-card border-white/10 hover:bg-white/10 transition-all"
+                    >
+                        <RefreshCw className={`h-4 w-4 mr-2 ${showAllUsers ? (allUsersLoading ? 'animate-spin text-blue-400' : 'text-blue-500') : (loading ? 'animate-spin text-blue-400' : 'text-blue-500')}`} />
                         Refresh Data
+                    </Button>
+                    <Button
+                        variant="default"
+                        size="sm"
+                        onClick={() => {
+                            loadAllUsers();
+                        }}
+                        disabled={allUsersLoading}
+                        className="bg-white/10 hover:bg-white/15"
+                    >
+                        {allUsersLoading ? 'Loading All...' : showAllUsers ? 'Reload All' : 'Show All'}
                     </Button>
                 </div>
             </div>
@@ -191,6 +426,25 @@ export default function UsersPage() {
 
             <div className="rounded-xl glass-card border flex-1 border-white/10 shadow-2xl overflow-hidden relative">
                 <div className="absolute inset-0 bg-gradient-to-b from-white/5 to-transparent z-0 pointer-events-none"></div>
+                {showAllUsers ? (
+                    allUsersLoading ? (
+                        <div className="relative z-10 h-[75vh] flex items-center justify-center">
+                            <div className="flex flex-col items-center justify-center text-muted-foreground">
+                                <RefreshCw className="h-8 w-8 animate-spin text-indigo-500 mb-4 opacity-75" />
+                                <p>Loading all users...</p>
+                            </div>
+                        </div>
+                    ) : allUsers.length === 0 ? (
+                        <div className="relative z-10 h-[75vh] flex items-center justify-center">
+                            <div className="flex flex-col items-center justify-center text-muted-foreground/70 text-center px-6">
+                                <Shield className="h-10 w-10 mb-3 text-muted-foreground/30" />
+                                No user identities matched your query.
+                            </div>
+                        </div>
+                    ) : (
+                        <UsersVirtualizedList usersList={allUsers} />
+                    )
+                ) : (
                 <Table className="relative z-10">
                     <TableHeader className="bg-muted/30 hover:bg-muted/30">
                         <TableRow className="border-b border-border/10">
@@ -321,10 +575,11 @@ export default function UsersPage() {
                         )}
                     </TableBody>
                 </Table>
+                )}
             </div>
 
             {/* Pagination Controls */}
-            {!loading && totalPages > 0 && (
+            {!showAllUsers && !loading && totalPages > 0 && (
                 <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-4 border-t border-white/10 glass-card rounded-xl shadow-lg mt-6 gap-4">
                     <div className="flex flex-col sm:flex-row items-center gap-4 text-sm text-muted-foreground font-medium w-full sm:w-auto">
                         <div className="bg-white/5 py-1.5 px-3 rounded-md border border-white/10">

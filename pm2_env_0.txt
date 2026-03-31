@@ -1,0 +1,121 @@
+﻿namespace: [32mdefault[39m
+restart_delay: [32m3000[39m
+max_memory_restart: [32m1073741824[39m
+log_date_format: [32mYYYY-MM-DD HH:mm:ss[39m
+cwd: [32m./apps/backend/auth-service-js[39m
+km_link: [32mfalse[39m
+vizion_running: [32mfalse[39m
+NODE_APP_INSTANCE: [32m0[39m
+auth-service: [32m{}[39m
+PM2_HOME: [32mC:\Users\ASPIRE\.pm2[39m
+NODE_ENV: [32mdevelopment[39m
+PORT: [32m3001[39m
+USER_SERVICE_PORT: [32m3002[39m
+DATABASE_URL: [32mpostgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=public,legacy[39m
+JWT_SECRET: [32mdev-secret[39m
+NEXTAUTH_SECRET: [32mdev-secret[39m
+_ZO_DOCTOR: [32m0[39m
+ZES_ENABLE_SYSMAN: [32m1[39m
+windir: [32mC:\WINDOWS[39m
+VSCODE_PROCESS_TITLE: [32mextension-host (agent-exec) werfie [1-3][39m
+VSCODE_PID: [32m11080[39m
+VSCODE_NLS_CONFIG: [32m{"userLocale":"en-us","osLocale":"en-in","resolvedLanguage":"en","defaultMessagesFile":"C:\\Users\\ASPIRE\\AppData\\Local\\Programs\\cursor\\resources\\app\\out\\nls.messages.json","locale":"en-us","availableLanguages":{}}[39m
+VSCODE_IPC_HOOK: [32m\\.\pipe\c576220b-2.6.22-main-sock[39m
+VSCODE_HANDLES_UNCAUGHT_ERRORS: [32mtrue[39m
+VSCODE_ESM_ENTRYPOINT: [32mvs/workbench/api/node/extensionHostProcess[39m
+VSCODE_CWD: [32mC:\Users\ASPIRE\AppData\Local\Programs\cursor[39m
+VSCODE_CRASH_REPORTER_PROCESS_TYPE: [32mextensionHost[39m
+VSCODE_CODE_CACHE_PATH: [32mC:\Users\ASPIRE\AppData\Roaming\Cursor\CachedData\c6285feaba0ad62603f7c22e72f0a170dc8415a0[39m
+USERPROFILE: [32mC:\Users\ASPIRE[39m
+USERNAME: [32mASPIRE[39m
+USERDOMAIN_ROAMINGPROFILE: [32mDESKTOP-GES0PD8[39m
+USERDOMAIN: [32mDESKTOP-GES0PD8[39m
+TMP: [32mC:\Users\ASPIRE\AppData\Local\Temp[39m
+TERM: [32mdumb[39m
+TEMP: [32mC:\Users\ASPIRE\AppData\Local\Temp[39m
+SystemRoot: [32mC:\WINDOWS[39m
+SystemDrive: [32mC:[39m
+SESSIONNAME: [32mConsole[39m
+PWD: [32m./apps/backend/auth-service-js[39m
+PUBLIC: [32mC:\Users\Public[39m
+PSModulePath: [32mC:\Users\ASPIRE\Documents\WindowsPowerShell\Modules;C:\Program Files\WindowsPowerShell\Modules;C:\WINDOWS\system32\WindowsPowerShell\v1.0\Modules[39m
+PSExecutionPolicyPreference: [32mBypass[39m
+PROMPT: [32m$P$G[39m
+ProgramW6432: [32mC:\Program Files[39m
+ProgramFiles(x86): [32mC:\Program Files (x86)[39m
+ProgramFiles: [32mC:\Program Files[39m
+ProgramData: [32mC:\ProgramData[39m
+PROCESSOR_REVISION: [32mc602[39m
+PROCESSOR_LEVEL: [32m6[39m
+PROCESSOR_IDENTIFIER: [32mIntel64 Family 6 Model 198 Stepping 2, GenuineIntel[39m
+PROCESSOR_ARCHITECTURE: [32mAMD64[39m
+PM2_USAGE: [32mCLI[39m
+PM2_JSON_PROCESSING: [32mtrue[39m
+PM2_INTERACTOR_PROCESSING: [32mtrue[39m
+PATHEXT: [32m.COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC;.PY;.PYW;.CPL[39m
+Path: [32mC:\Users\ASPIRE\Desktop\werfie\werfie\node_modules\.bin;C:\Users\ASPIRE\Desktop\werfie\node_modules\.bin;C:\Users\ASPIRE\Desktop\node_modules\.bin;C:\Users\ASPIRE\node_modules\.bin;C:\Users\node_modules\.bin;C:\node_modules\.bin;C:\Users\ASPIRE\AppData\Local\nvm\v20.20.1\node_modules\npm\node_modules\@npmcli\run-script\lib\node-gyp-bin;C:\Python314\Scripts\;C:\Python314\;C:\WINDOWS\system32;C:\WINDOWS;C:\WINDOWS\System32\Wbem;C:\WINDOWS\System32\WindowsPowerShell\v1.0\;C:\WINDOWS\System32\OpenSSH\;C:\ProgramData\chocolatey\bin;C:\Program Files\Git\cmd;C:\Users\ASPIRE\AppData\Local\nvm;C:\nvm4w\nodejs;C:\Program Files\Docker\Docker\resources\bin;C:\Users\ASPIRE\AppData\Local\Microsoft\WindowsApps;C:\tools\dart-sdk\bin;C:\Users\ASPIRE\AppData\Local\Pub\Cache\bin;C:\tools\flutter\bin;C:\ProgramData\chocolatey\bin;C:\Users\ASPIRE\AppData\Local\Programs\Antigravity\bin;C:\Users\ASPIRE\AppData\Local\Programs\cursor\resources\app\bin;C:\Users\ASPIRE\AppData\Local\nvm;C:\nvm4w\nodejs[39m
+OS: [32mWindows_NT[39m
+OneDrive: [32mC:\Users\ASPIRE\OneDrive[39m
+NVM_SYMLINK: [32mC:\nvm4w\nodejs[39m
+NVM_HOME: [32mC:\Users\ASPIRE\AppData\Local\nvm[39m
+NUMBER_OF_PROCESSORS: [32m10[39m
+npm_package_version: [32m1.0.0[39m
+npm_package_name: [32mwerfie-repo[39m
+npm_package_json: [32mC:\Users\ASPIRE\Desktop\werfie\werfie\package.json[39m
+npm_node_execpath: [32mC:\nvm4w\nodejs\node.exe[39m
+npm_lifecycle_script: [32mpm2 start ecosystem.config.js[39m
+npm_lifecycle_event: [32mpm2:dev[39m
+npm_execpath: [32mC:\Users\ASPIRE\AppData\Local\nvm\v20.20.1\node_modules\npm\bin\npm-cli.js[39m
+npm_config_user_agent: [32mnpm/11.12.0 node/v20.20.1 win32 x64 workspaces/false[39m
+npm_config_userconfig: [32mC:\Users\ASPIRE\.npmrc[39m
+npm_config_prefix: [32mC:\nvm4w\nodejs[39m
+npm_config_npm_version: [32m11.12.0[39m
+npm_config_noproxy: 
+npm_config_node_gyp: [32mC:\Users\ASPIRE\AppData\Local\nvm\v20.20.1\node_modules\npm\node_modules\node-gyp\bin\node-gyp.js[39m
+npm_config_loglevel: [32msilent[39m
+npm_config_local_prefix: [32mC:\Users\ASPIRE\Desktop\werfie\werfie[39m
+npm_config_init_module: [32mC:\Users\ASPIRE\.npm-init.js[39m
+npm_config_global_prefix: [32mC:\nvm4w\nodejs[39m
+npm_config_globalconfig: [32mC:\nvm4w\nodejs\etc\npmrc[39m
+npm_config_cache: [32mC:\Users\ASPIRE\AppData\Local\npm-cache[39m
+npm_command: [32mrun[39m
+NO_COLOR: [32m1[39m
+NODE: [32mC:\nvm4w\nodejs\node.exe[39m
+LOGONSERVER: [32m\\DESKTOP-GES0PD8[39m
+LOCALAPPDATA: [32mC:\Users\ASPIRE\AppData\Local[39m
+INIT_CWD: [32mC:\Users\ASPIRE\Desktop\werfie\werfie[39m
+HOMEPATH: [32m\Users\ASPIRE[39m
+HOMEDRIVE: [32mC:[39m
+HOME: [32mC:\Users\ASPIRE[39m
+FPS_BROWSER_USER_PROFILE_STRING: [32mDefault[39m
+FPS_BROWSER_APP_PROFILE_STRING: [32mInternet Explorer[39m
+FORCE_COLOR: [32m0[39m
+EFC_8172_3789132940: [32m1[39m
+EFC_8172_2775293581: [32m1[39m
+EFC_8172_2283032206: [32m1[39m
+EFC_8172_1592913036: [32m1[39m
+EFC_8172_1262719628: [32m1[39m
+EDITOR: [32mC:\WINDOWS\notepad.exe[39m
+DriverData: [32mC:\Windows\System32\Drivers\DriverData[39m
+CURSOR_WORKSPACE_LABEL: [32mwerfie[39m
+CURSOR_TRACE_ID: [32md46a9f08848a4503b6930facb32bb151[39m
+CURSOR_EXTENSION_HOST_ROLE: [32magent-exec[39m
+CURSOR_AGENT: [32m1[39m
+ComSpec: [32mC:\WINDOWS\system32\cmd.exe[39m
+COMPUTERNAME: [32mDESKTOP-GES0PD8[39m
+CommonProgramW6432: [32mC:\Program Files\Common Files[39m
+CommonProgramFiles(x86): [32mC:\Program Files (x86)\Common Files[39m
+CommonProgramFiles: [32mC:\Program Files\Common Files[39m
+COLOR: [32m0[39m
+CHROME_CRASHPAD_PIPE_NAME: [32m\\.\pipe\crashpad_11080_BEXRSPAAPROPLAWZ[39m
+ChocolateyToolsLocation: [32mC:\tools[39m
+ChocolateyLastPathUpdate: [32m134145878763016667[39m
+ChocolateyInstall: [32mC:\ProgramData\chocolatey[39m
+APPDATA: [32mC:\Users\ASPIRE\AppData\Roaming[39m
+ALLUSERSPROFILE: [32mC:\ProgramData[39m
+unique_id: [32mde0c8f88-c88d-4693-813f-eaeb03549ed4[39m
+version: [32m0.1.0[39m
+node_version: [32m20.20.1[39m
+error_file: [32m./logs/auth-service-error.log[39m
+out_file: [32m./logs/auth-service-out.log[39m
+script: [32mserver.js[39m

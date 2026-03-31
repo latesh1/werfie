@@ -1,17 +1,21 @@
 import { prisma } from '@/lib/prisma';
 import { apiSuccess, apiError } from '@/lib/api-response';
+import { NextRequest } from 'next/server';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
     try {
+        const { searchParams } = new URL(req.url);
+        const take = Math.min(parseInt(searchParams.get('take') || '5'), 50);
+
         let recentActivity = await prisma.auditLog.findMany({
-            take: 5,
+            take,
             orderBy: { createdAt: 'desc' }
         });
 
         if (recentActivity.length === 0) {
             // Fallback: Populate with latest new users to keep UI dynamic
             const recentUsers = await prisma.user.findMany({
-                take: 5,
+                take,
                 orderBy: { createdAt: 'desc' },
                 include: { profile: true }
             });

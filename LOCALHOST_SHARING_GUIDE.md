@@ -60,12 +60,12 @@ Send these files:
 # On Mac
 ipconfig getifaddr en0
 
-# Example output: 192.168.1.100
+# Example output: 192.168.1.103
 ```
 
 **Share this URL**:
 ```
-http://192.168.1.100:3001/api
+http://192.168.1.103:3001/api
 ```
 
 **Update CORS** (if needed):

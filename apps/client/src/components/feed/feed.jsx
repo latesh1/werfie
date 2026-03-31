@@ -4,10 +4,25 @@ import { AdCard } from "./ad-card"
 import { usePosts } from "@/hooks/usePosts"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useTranslation } from "react-i18next"
+import { useEffect, useRef } from "react"
 
 export function Feed({ tab = 'for-you' }) {
     const { t } = useTranslation()
-    const { posts, loading, error, likePost, unlikePost, retweetPost, unretweetPost, bookmarkPost, unbookmarkPost, deletePost } = usePosts({ tab })
+    const { posts, loading, loadingMore, hasMore, loadMore, error, likePost, unlikePost, retweetPost, unretweetPost, bookmarkPost, unbookmarkPost, deletePost } = usePosts({ tab })
+
+    const sentinelRef = useRef(null)
+    useEffect(() => {
+        if (!sentinelRef.current) return
+        const el = sentinelRef.current
+        const obs = new IntersectionObserver(
+            (entries) => {
+                if (entries.some(e => e.isIntersecting)) loadMore?.()
+            },
+            { root: null, rootMargin: "600px 0px", threshold: 0 }
+        )
+        obs.observe(el)
+        return () => obs.disconnect()
+    }, [loadMore, tab, posts?.length, hasMore])
 
     if (loading) {
         return (
@@ -83,6 +98,10 @@ export function Feed({ tab = 'for-you' }) {
                     />
                 )
             })}
+
+            <div ref={sentinelRef} className="py-6 flex items-center justify-center text-sm text-muted-foreground">
+                {loadingMore ? (t('feed.loading_more') || 'Loading more…') : (hasMore ? (t('feed.scroll_for_more') || 'Scroll for more') : (t('feed.end') || 'You’re all caught up'))}
+            </div>
         </div>
     )
 }

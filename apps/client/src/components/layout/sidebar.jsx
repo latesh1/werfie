@@ -41,6 +41,7 @@ export function Sidebar() {
         { icon: Search, label: t('nav.explore'), path: "/explore", outlineActive: true },
         { icon: Bell, label: t('nav.notifications'), path: "/notifications" },
         { icon: Brain, label: t('nav.werfie_ai'), path: "/werfie-ai", gradient: true },
+        { icon: Mic, label: t('nav.spaces'), path: "/spaces" },
         { icon: Users, label: t('nav.follow'), path: "/follow" },
         { icon: Bookmark, label: "Bookmark", path: "/bookmarks" },
         { icon: Mail, filledIcon: MailFilledIcon, label: t('nav.chat'), path: "/chat", filledActive: true },

@@ -1,20 +1,26 @@
 import { io } from 'socket.io-client'
-import { postService, userService, authService, announcementService, adService } from '@/services/api'
+import { postService, userService, timelineService, announcementService, adService } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
 import { useState, useEffect, useRef } from 'react'
 
-// Use '' for same-origin when unset (works via IP e.g. 192.168.1.37:5173 - Vite proxies /api)
+// Use '' for same-origin when unset (works via IP e.g. 192.168.1.103:5173 - Vite proxies /api)
 const API_URL = import.meta.env.VITE_API_URL || ''
 
 export function usePosts(params = {}) {
     const { user: currentUser } = useAuth()
     const [posts, setPosts] = useState([])
     const [loading, setLoading] = useState(true)
+    const [loadingMore, setLoadingMore] = useState(false)
     const [error, setError] = useState(null)
+    const [nextCursor, setNextCursor] = useState(null)
+    const [hasMore, setHasMore] = useState(true)
 
-    const fetchPosts = async () => {
+    const PAGE_SIZE = 20
+
+    const fetchPage = async ({ cursor = null, append = false } = {}) => {
         try {
-            setLoading(true)
+            if (append) setLoadingMore(true)
+            else setLoading(true)
             let data;
             let announcementsData = [];
             let adsData = [];
@@ -23,25 +29,36 @@ export function usePosts(params = {}) {
                 const res = await postService.getBookmarks({ limit: 50 })
                 data = Array.isArray(res) ? res : (res?.posts || [])
             } else if (params.tab === 'following' || params.tab === 'for-you') {
-                // Fetch posts, announcements, and ads concurrently
-                const promises = [
-                    params.tab === 'following' ? postService.getFollowingPosts() : authService.getFeed(),
-                    announcementService.getFeed().catch(e => {
-                        console.error('Failed to fetch announcements feed:', e);
-                        return [];
-                    }),
-                    adService.getFeedAds().catch(e => {
-                        console.error('Failed to fetch ads:', e);
-                        return [];
-                    })
-                ];
+                const pagingParams = { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) }
 
-                const [postsRes, annRes, adsRes] = await Promise.all(promises);
-                data = postsRes;
-                announcementsData = Array.isArray(annRes) ? annRes : (annRes.posts || []);
-                adsData = Array.isArray(adsRes) ? adsRes : [];
+                // First page: also fetch announcements + ads. Subsequent pages: only posts.
+                if (!append) {
+                    const promises = [
+                        params.tab === 'following'
+                            ? postService.getFollowingPosts(pagingParams)
+                            : timelineService.getHomeTimeline(pagingParams),
+                        announcementService.getFeed().catch(e => {
+                            console.error('Failed to fetch announcements feed:', e);
+                            return [];
+                        }),
+                        adService.getFeedAds().catch(e => {
+                            console.error('Failed to fetch ads:', e);
+                            return [];
+                        })
+                    ];
+
+                    const [postsRes, annRes, adsRes] = await Promise.all(promises);
+                    data = postsRes;
+                    announcementsData = Array.isArray(annRes) ? annRes : (annRes.posts || []);
+                    adsData = Array.isArray(adsRes) ? adsRes : [];
+                } else {
+                    data = params.tab === 'following'
+                        ? await postService.getFollowingPosts(pagingParams)
+                        : await timelineService.getHomeTimeline(pagingParams)
+                }
             } else {
-                data = await postService.getPosts(params)
+                const pagingParams = { ...params, limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) }
+                data = await postService.getPosts(pagingParams)
             }
 
             let fetchedPosts = [];
@@ -50,6 +67,9 @@ export function usePosts(params = {}) {
             } else if (data && Array.isArray(data.posts)) {
                 fetchedPosts = data.posts;
             }
+
+            const newNextCursor = data?.nextCursor ?? (fetchedPosts.length > 0 ? fetchedPosts[fetchedPosts.length - 1].id : null)
+            const newHasMore = data?.hasMore ?? (fetchedPosts.length === PAGE_SIZE)
 
             // For bookmarks tab, each post is already bookmarked (mark for UI)
             if (params.tab === 'bookmarks') {
@@ -122,24 +142,30 @@ export function usePosts(params = {}) {
                 };
             });
 
-            setPosts(fetchedPosts)
+            setNextCursor(newNextCursor)
+            setHasMore(Boolean(newHasMore) && Boolean(newNextCursor))
+            setPosts(prev => (append ? [...prev, ...fetchedPosts] : fetchedPosts))
             setError(null)
         } catch (err) {
             console.error('Error fetching posts:', err)
             setError(err.response?.data?.details || err.message)
         } finally {
             setLoading(false)
+            setLoadingMore(false)
         }
     }
 
     useEffect(() => {
-        fetchPosts()
+        setPosts([])
+        setNextCursor(null)
+        setHasMore(true)
+        fetchPage({ cursor: null, append: false })
     }, [JSON.stringify(params)])
 
-    const fetchRef = useRef(fetchPosts)
-    fetchRef.current = fetchPosts
+    const fetchRef = useRef(fetchPage)
+    fetchRef.current = fetchPage
     useEffect(() => {
-        const onRefresh = () => fetchRef.current()
+        const onRefresh = () => fetchRef.current({ cursor: null, append: false })
         window.addEventListener('feed-refresh', onRefresh)
         return () => window.removeEventListener('feed-refresh', onRefresh)
     }, [])
@@ -147,12 +173,12 @@ export function usePosts(params = {}) {
     // WebSocket via gateway – scheduled posts appear when published (no polling, no page refresh)
     useEffect(() => {
         const socket = io(`${API_URL}/feed`, { path: '/ws/live', transports: ['polling', 'websocket'] })
-        socket.on('post_published', () => fetchRef.current())
+        socket.on('post_published', () => fetchRef.current({ cursor: null, append: false }))
         
         // Listen for real-time ad updates
         socket.on('ad_update', (data) => {
             console.log('[Socket] Ad update received:', data);
-            fetchRef.current(); // Refresh feed to reflect ad changes
+            fetchRef.current({ cursor: null, append: false }); // Refresh feed to reflect ad changes
         });
 
         return () => socket.disconnect()
@@ -289,10 +315,19 @@ export function usePosts(params = {}) {
         }
     }
 
+    const loadMore = async () => {
+        if (loading || loadingMore) return
+        if (!hasMore || !nextCursor) return
+        await fetchPage({ cursor: nextCursor, append: true })
+    }
+
     return {
         posts,
         loading,
+        loadingMore,
         error,
+        hasMore,
+        loadMore,
         createPost,
         likePost,
         unlikePost,
@@ -301,6 +336,6 @@ export function usePosts(params = {}) {
         bookmarkPost,
         unbookmarkPost,
         deletePost,
-        refetch: fetchPosts,
+        refetch: () => fetchPage({ cursor: null, append: false }),
     }
 }

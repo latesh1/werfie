@@ -19,27 +19,34 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { MoreHorizontal, AlertCircle, CheckCircle, ArrowUpRight, RefreshCw } from 'lucide-react';
+import { MoreHorizontal, AlertCircle, CheckCircle, ArrowUpRight, RefreshCw, Trash2, UserX, EyeOff } from 'lucide-react';
+
+
+
+    // Update dropdown menu items (JSX part will be adjusted later)
+
 
 export default function ReportsPage() {
     const [reports, setReports] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [activeTab, setActiveTab] = useState('all');
 
     const fetchReports = useCallback(async () => {
         setLoading(true);
         try {
-            const data = await contentService.getReports();
+            const params = activeTab !== 'all' ? { type: activeTab } : {};
+            const data = await contentService.getReports(params);
             setReports(Array.isArray(data) ? data : data?.data ?? []);
         } catch (error) {
             console.error(error);
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [activeTab]);
 
     useEffect(() => {
         fetchReports();
-    }, [fetchReports]);
+    }, [fetchReports, activeTab]);
 
     useRefreshOnFocus(fetchReports);
 
@@ -79,6 +86,86 @@ export default function ReportsPage() {
         }
     };
 
+    const handleDeletePost = async (report) => {
+        if (!confirm('Are you sure you want to delete this post?')) return;
+        try {
+            await contentService.deletePost(report.targetId);
+            toast.success('Post successfully deleted.');
+            await contentService.updateReportStatus(report.id, 'resolved');
+            fetchReports();
+        } catch (error) {
+            toast.error('Failed to delete the post.');
+            console.error(error);
+        }
+    };
+
+    const handleBanUser = async (report) => {
+        // Immediate permanent ban
+        if (!confirm('Are you sure you want to permanently ban this user and hide all their posts?')) return;
+        try {
+            const idToBan = report.targetType === 'user' ? report.targetId : report.targetUserId;
+            if (!idToBan) {
+                toast.error('Could not determine target user ID.');
+                return;
+            }
+            await contentService.banUserAndHidePosts(idToBan);
+            toast.success('User permanently banned and all content hidden.');
+            await contentService.updateReportStatus(report.id, 'resolved');
+            fetchReports();
+        } catch (error) {
+            toast.error('Failed to ban the user.');
+            console.error(error);
+        }
+    };
+
+    // Temporary ban for a specific number of days
+    const handleBanUserTemporary = async (report) => {
+        const daysStr = prompt('Enter number of days to ban this user (e.g., 7):');
+        const days = parseInt(daysStr, 10);
+        if (isNaN(days) || days <= 0) {
+            toast.error('Invalid number of days.');
+            return;
+        }
+        if (!confirm(`Ban this user for ${days} day(s)?`)) return;
+        try {
+            const idToBan = report.targetType === 'user' ? report.targetId : report.targetUserId;
+            if (!idToBan) {
+                toast.error('Could not determine target user ID.');
+                return;
+            }
+            // Assume contentService.banUser accepts a duration in days
+            await contentService.banUser(idToBan, days);
+            toast.success(`User banned for ${days} day(s).`);
+            await contentService.updateReportStatus(report.id, 'resolved');
+            fetchReports();
+        } catch (error) {
+            toast.error('Failed to apply temporary ban.');
+            console.error(error);
+        }
+    };
+
+    // Delete user entirely
+    const handleDeleteUser = async (report) => {
+        if (!confirm('Are you sure you want to permanently delete this user and all their content?')) return;
+        try {
+            const userId = report.targetType === 'user' ? report.targetId : report.targetUserId;
+            if (!userId) {
+                toast.error('Could not determine target user ID.');
+                return;
+            }
+            await contentService.deleteUser(userId);
+            toast.success('User and all associated content deleted.');
+            await contentService.updateReportStatus(report.id, 'resolved');
+            fetchReports();
+        } catch (error) {
+            toast.error('Failed to delete the user.');
+            console.error(error);
+        }
+    };
+
+    // JSX dropdown updates (will be reflected later)
+
+
     const getStatusBadge = (status) => {
         switch (status) {
             case 'pending': return <Badge variant="outline" className="border-yellow-500 text-yellow-500">Pending</Badge>;
@@ -90,8 +177,21 @@ export default function ReportsPage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <h1 className="text-3xl font-bold tracking-tight">Reports & Abuse</h1>
+                <div className="flex items-center gap-2">
+                    <div className="flex bg-muted p-1 rounded-lg">
+                        {['all', 'post', 'user', 'comment'].map((tab) => (
+                            <button
+                                key={tab}
+                                onClick={() => setActiveTab(tab)}
+                                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors capitalize ${activeTab === tab ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                            >
+                                {tab === 'all' ? 'All' : `${tab}s`}
+                            </button>
+                        ))}
+                    </div>
+                </div>
                 <Button variant="outline" size="sm" onClick={fetchReports} disabled={loading}>
                     <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
                     Refresh
@@ -104,6 +204,7 @@ export default function ReportsPage() {
                         <TableRow>
                             <TableHead>Type</TableHead>
                             <TableHead>Target</TableHead>
+                            <TableHead>Monitored Content</TableHead>
                             <TableHead>Reporter</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead>Date</TableHead>
@@ -112,19 +213,24 @@ export default function ReportsPage() {
                     </TableHeader>
                     <TableBody>
                         {loading ? (
-                            <TableRow><TableCell colSpan={6} className="h-24 text-center">Loading...</TableCell></TableRow>
+                            <TableRow><TableCell colSpan={7} className="h-24 text-center">Loading...</TableCell></TableRow>
                         ) : reports.length === 0 ? (
-                            <TableRow><TableCell colSpan={6} className="h-24 text-center">No reports found.</TableCell></TableRow>
+                            <TableRow><TableCell colSpan={7} className="h-24 text-center">No reports found.</TableCell></TableRow>
                         ) : (
                             reports.map((report) => (
                                 <TableRow key={report.id}>
                                     <TableCell className="font-medium">{report.type}</TableCell>
                                     <TableCell>
-                                        <span className="capitalize">{report.targetType}</span> #{report.targetId}
+                                        <span className="capitalize">{report.targetType}</span> #{report.targetId ? report.targetId.substring(0,8) : ''}
                                     </TableCell>
-                                    <TableCell>{report.reporter}</TableCell>
+                                    <TableCell>
+                                        <p className="text-sm font-medium text-foreground whitespace-pre-wrap break-words" title={report.monitoredContent}>
+                                            {report.monitoredContent || 'Missing Content'}
+                                        </p>
+                                    </TableCell>
+                                    <TableCell className="font-medium text-foreground">{report.reporter?.name || report.reporter || "Unknown User"}</TableCell>
                                     <TableCell>{getStatusBadge(report.status)}</TableCell>
-                                    <TableCell>{report.date}</TableCell>
+                                    <TableCell className="text-muted-foreground">{report.time ? new Date(report.time).toLocaleDateString() : 'N/A'}</TableCell>
                                     <TableCell className="text-right">
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
@@ -142,6 +248,20 @@ export default function ReportsPage() {
                                                 </DropdownMenuItem>
                                                 <DropdownMenuItem onClick={() => handleStatusUpdate(report.id, 'pending')}>
                                                     <AlertCircle className="mr-2 h-4 w-4 text-yellow-500" /> Mark Pending
+                                                </DropdownMenuItem>
+                                                {report.targetType === 'post' && (
+                                                    <DropdownMenuItem onClick={() => handleDeletePost(report)}>
+                                                        <Trash2 className="mr-2 h-4 w-4 text-pink-500" /> Delete Post
+                                                    </DropdownMenuItem>
+                                                )}
+                                                <DropdownMenuItem onClick={() => handleBanUser(report)}>
+                                                    <UserX className="mr-2 h-4 w-4 text-pink-500" /> Permanent Ban
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => handleBanUserTemporary(report)}>
+                                                    <UserX className="mr-2 h-4 w-4 text-orange-500" /> Temp Ban (days)
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => handleDeleteUser(report)}>
+                                                    <UserX className="mr-2 h-4 w-4 text-red-500" /> Delete User
                                                 </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>

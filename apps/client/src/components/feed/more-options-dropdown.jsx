@@ -40,6 +40,7 @@ export function MoreOptionsDropdown({ user, contentType = 'post', contentId, pos
     const { user: currentUser } = useAuth()
     const [isFollowing, setIsFollowing] = useState(false)
     const [isReporting, setIsReporting] = useState(false)
+    const [isReportingUser, setIsReportingUser] = useState(false)
     const [showDeleteDialog, setShowDeleteDialog] = useState(false)
     const [showListsModal, setShowListsModal] = useState(false)
     const [showAnalyticsModal, setShowAnalyticsModal] = useState(false)
@@ -103,6 +104,23 @@ export function MoreOptionsDropdown({ user, contentType = 'post', contentId, pos
             toast.error('Failed to submit report. Please try again.');
         } finally {
             setIsReporting(false);
+        }
+    }
+
+    const handleReportUserAction = async (e, reason) => {
+        e.stopPropagation();
+        if (isReportingUser) return;
+        
+        setIsReportingUser(true);
+        try {
+            // we use format: reportContent('user', userId, reason)
+            await moderationService.reportContent('user', user.id || user.userId, reason || 'User reported from more options');
+            toast.success(`We will review ${user.handle}'s account.`);
+        } catch (error) {
+            console.error('Report failed:', error);
+            toast.error('Failed to report user.');
+        } finally {
+            setIsReportingUser(false);
         }
     }
 
@@ -202,7 +220,7 @@ export function MoreOptionsDropdown({ user, contentType = 'post', contentId, pos
 
                 <DropdownMenuItem 
                     className="flex gap-3 px-4 py-3 cursor-pointer text-[15px] font-bold text-white hover:bg-[rgb(22,24,28)] focus:bg-[rgb(22,24,28)]"
-                    onClick={(e) => handleComingSoon(e, 'Muting')}
+                    onClick={(e) => handleReportUserAction(e, 'User muted by someone')}
                 >
                     <VolumeX className="w-[18px] h-[18px]" />
                     <span>Mute @{user.handle}</span>
@@ -210,7 +228,7 @@ export function MoreOptionsDropdown({ user, contentType = 'post', contentId, pos
 
                 <DropdownMenuItem 
                     className="flex gap-3 px-4 py-3 cursor-pointer text-[15px] font-bold text-white hover:bg-[rgb(22,24,28)] focus:bg-[rgb(22,24,28)] group"
-                    onClick={(e) => handleComingSoon(e, 'Blocking')}
+                    onClick={(e) => handleReportUserAction(e, 'User blocked by someone')}
                 >
                     <Ban className="w-[18px] h-[18px] group-hover:text-red-500" />
                     <span className="group-hover:text-red-500">Block @{user.handle}</span>
@@ -248,6 +266,15 @@ export function MoreOptionsDropdown({ user, contentType = 'post', contentId, pos
                 >
                     <Flag className={cn("w-[18px] h-[18px] group-hover:text-red-500", isReporting && "animate-pulse")} />
                     <span className="group-hover:text-red-500">{isReporting ? 'Reporting...' : 'Report post'}</span>
+                </DropdownMenuItem>
+
+                <DropdownMenuItem 
+                    className="flex gap-3 px-4 py-3 cursor-pointer text-[15px] font-bold text-white hover:bg-[rgb(22,24,28)] focus:bg-[rgb(22,24,28)] group disabled:opacity-50"
+                    onClick={(e) => handleReportUserAction(e, 'User reported explicitly')}
+                    disabled={isReportingUser}
+                >
+                    <Flag className={cn("w-[18px] h-[18px] group-hover:text-red-500", isReportingUser && "animate-pulse")} />
+                    <span className="group-hover:text-red-500">{isReportingUser ? 'Reporting...' : `Report @${user.handle}`}</span>
                 </DropdownMenuItem>
 
                 <DropdownMenuItem 

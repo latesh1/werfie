@@ -405,7 +405,7 @@ curl 'http://localhost:3001/api/posts?limit=5'
 ```
 ▲ Next.js 16.1.1 (Turbopack)
 - Local:         http://localhost:3001
-- Network:       http://192.168.1.19:3001
+- Network:       http://192.168.1.103:3001
 ✓ Ready in 694ms
 ```
 

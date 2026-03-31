@@ -9,7 +9,7 @@ const allowedOrigins = [
     'http://127.0.0.1:5176',
 ];
 
-// Allow LAN IPs (192.168.x.x, 10.x.x.x) for access via IP e.g. http://192.168.1.37:5173
+// Allow LAN IPs (192.168.x.x, 10.x.x.x) for access via IP e.g. http://192.168.1.103:5173
 const isAllowedOrigin = (origin) => {
     if (!origin) return false;
     try {

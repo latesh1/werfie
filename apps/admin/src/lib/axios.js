@@ -1,7 +1,13 @@
 import axios from 'axios';
 
+const isDev = import.meta.env.DEV;
+
 const api = axios.create({
-    baseURL: (import.meta.env.VITE_API_URL || 'http://localhost:3012') + '/api', // Ensure port 3012 is used for admin backend
+    // In dev, always use same-origin + Vite proxy (/api -> http://127.0.0.1:3012).
+    // This avoids LAN-IP mismatches and works consistently on localhost.
+    baseURL: isDev
+        ? '/api'
+        : ((import.meta.env.VITE_API_URL || 'http://localhost:3012').replace(/\/+$/, '') + '/api'),
     headers: {
         'Content-Type': 'application/json',
     },

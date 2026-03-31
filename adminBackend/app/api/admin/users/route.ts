@@ -13,9 +13,11 @@ export async function GET(req: NextRequest) {
         const skip = (page - 1) * limit;
 
         // Filters
-        const search = searchParams.get('search') || '';
+        const search = (searchParams.get('search') || '').trim();
         const status = searchParams.get('status');
         const role = searchParams.get('role');
+        const hasSearch = !!search;
+        const like = `%${search}%`;
 
         // Build query
         const whereClause: any = {};
@@ -41,14 +43,45 @@ export async function GET(req: NextRequest) {
         let totalUsers = 0;
 
         try {
-            const modWhere = search ? Prisma.sql`WHERE u.email ILIKE ${'%' + search + '%'}` : Prisma.empty;
-            const legWhere = search ? Prisma.sql`WHERE email ILIKE ${'%' + search + '%'}` : Prisma.empty;
+            // Always include WHERE clauses to keep both modern + legacy filtering consistent.
+            // We use TRUE branches instead of conditionally omitting WHERE, to avoid SQL syntax issues.
+            const modWhere = Prisma.sql`
+                WHERE
+                    (${hasSearch
+                        ? Prisma.sql`(u.email ILIKE ${like} OR p.name ILIKE ${like} OR p.handle ILIKE ${like})`
+                        : Prisma.sql`TRUE`
+                    })
+                    AND (${status ? Prisma.sql`u.status = ${status}` : Prisma.sql`TRUE`})
+                    AND (${role ? Prisma.sql`u.role = ${role}` : Prisma.sql`TRUE`})
+            `;
+
+            const legWhere = Prisma.sql`
+                WHERE
+                    (${hasSearch
+                        ? Prisma.sql`(email ILIKE ${like} OR firstname ILIKE ${like} OR lastname ILIKE ${like} OR username ILIKE ${like})`
+                        : Prisma.sql`TRUE`
+                    })
+                    AND (${status
+                        ? Prisma.sql`(CASE WHEN deleted_at IS NOT NULL THEN 'DELETED' WHEN is_block THEN 'SUSPENDED' ELSE 'ACTIVE' END) = ${status}`
+                        : Prisma.sql`TRUE`
+                    })
+                    AND (${role ? Prisma.sql`${role} = 'USER'` : Prisma.sql`TRUE`})
+            `;
 
             // Count total first
             const countResult = await prisma.$queryRaw`
                 SELECT (
-                    (SELECT COUNT(*)::int FROM "User" u ${modWhere}) + 
-                    (SELECT COUNT(*)::int FROM legacy.users ${legWhere})
+                    (
+                        SELECT COUNT(*)::int
+                        FROM "User" u
+                        LEFT JOIN "Profile" p ON u.id = p."userId"
+                        ${modWhere}
+                    ) + 
+                    (
+                        SELECT COUNT(*)::int
+                        FROM legacy.users
+                        ${legWhere}
+                    )
                 ) as total
             ` as any[];
             totalUsers = countResult[0]?.total || 0;
@@ -63,6 +96,7 @@ export async function GET(req: NextRequest) {
                         u.role, 
                         u.status, 
                         u."createdAt" as "createdAt",
+                        COALESCE(p."verified", false) as "isVerified",
                         JSON_BUILD_OBJECT('name', p.name, 'handle', p.handle, 'avatar', p.avatar) as profile
                     FROM "User" u
                     LEFT JOIN "Profile" p ON u.id = p."userId"
@@ -74,14 +108,19 @@ export async function GET(req: NextRequest) {
                         id::text as id, 
                         email, 
                         'USER' as role, 
-                        (CASE WHEN is_block THEN 'SUSPENDED' ELSE 'ACTIVE' END) as status, 
+                        (CASE WHEN deleted_at IS NOT NULL THEN 'DELETED' WHEN is_block THEN 'SUSPENDED' ELSE 'ACTIVE' END) as status, 
                         created_at as "createdAt",
-                        JSON_BUILD_OBJECT('name', COALESCE(firstname || ' ' || lastname, username), 'handle', username, 'avatar', profile_image) as profile
+                        FALSE as "isVerified",
+                        JSON_BUILD_OBJECT(
+                            'name', COALESCE(firstname || ' ' || lastname, username),
+                            'handle', username,
+                            'avatar', profile_image
+                        ) as profile
                     FROM legacy.users
                     ${legWhere}
                 )
                 SELECT * FROM ALL_USERS
-                ORDER BY "createdAt" DESC
+                ORDER BY "createdAt" DESC, id DESC
                 LIMIT ${limit} OFFSET ${skip}
             ` as any[];
 
@@ -100,11 +139,14 @@ export async function GET(req: NextRequest) {
                     skip,
                     take: limit,
                     include: { profile: true },
-                    orderBy: { createdAt: 'desc' }
+                    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]
                 }),
                 prisma.user.count({ where: whereClause })
             ]);
-            users = modernUsers;
+            users = modernUsers.map(u => ({
+                ...u,
+                isVerified: u.profile?.verified ?? false
+            }));
             totalUsers = modernTotal;
         }
 

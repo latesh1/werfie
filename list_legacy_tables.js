@@ -1,14 +1,9 @@
 const { Client } = require('pg');
-const client = new Client({
-  connectionString: "postgresql://postgres:aspire@localhost:5432/xclone"
-});
-client.connect()
-  .then(() => client.query('SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = \'legacy\''))
-  .then(res => {
-    console.log('Tables in legacy:', res.rows.map(r => r.tablename));
-    process.exit(0);
-  })
-  .catch(err => {
-    console.error('Error:', err.message);
-    process.exit(1);
-  });
+const client = new Client({ connectionString: 'postgresql://postgres:aspire@localhost:5432/xclone' });
+async function run() {
+  await client.connect();
+  const res = await client.query('SELECT table_name FROM information_schema.tables WHERE table_schema = \'legacy\' AND table_type = \'BASE TABLE\'');
+  console.log(res.rows.map(r => r.table_name).join(', '));
+  await client.end();
+}
+run();

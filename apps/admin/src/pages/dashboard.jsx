@@ -47,6 +47,7 @@ export default function Dashboard() {
     const [loading, setLoading] = useState(true);
     const [stats, setStats] = useState(null);
     const [activities, setActivities] = useState([]);
+    const [recentTake, setRecentTake] = useState(5);
     const [chartData, setChartData] = useState({ userGrowth: [], revenue: [] });
     const [error, setError] = useState(null);
 
@@ -55,7 +56,7 @@ export default function Dashboard() {
             if (!silent) setLoading(true);
             const [statsRes, activityRes, chartRes] = await Promise.all([
                 api.get('/admin/dashboard/stats'),
-                api.get('/admin/dashboard/recent-activity'),
+                api.get(`/admin/dashboard/recent-activity?take=${recentTake}`),
                 api.get('/admin/dashboard/chart-data')
             ]);
 
@@ -81,7 +82,7 @@ export default function Dashboard() {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [recentTake]);
 
     useEffect(() => {
         loadData();
@@ -124,7 +125,7 @@ export default function Dashboard() {
                     action: 'registered a new account',
                     time: 'Just now',
                     color: 'green'
-                }, ...prev].slice(0, 20));
+                }, ...prev].slice(0, recentTake));
             } 
             else if (event.type === 'POST_CREATED') {
                 // Add to recent activity
@@ -134,7 +135,7 @@ export default function Dashboard() {
                     action: 'published a new post',
                     time: 'Just now',
                     color: 'blue'
-                }, ...prev].slice(0, 20));
+                }, ...prev].slice(0, recentTake));
             }
             else if (event.type === 'REPORT_SUBMITTED') {
                 setActivities(prev => [{
@@ -143,14 +144,14 @@ export default function Dashboard() {
                     action: `New report submitted (${event.report?.reason || 'No reason'})`,
                     time: 'Just now',
                     color: 'red'
-                }, ...prev].slice(0, 20));
+                }, ...prev].slice(0, recentTake));
             }
         });
 
         return () => {
             socket.disconnect();
         };
-    }, []);
+    }, [recentTake]);
 
     useRefreshOnFocus(() => loadData(true));
 
@@ -315,7 +316,13 @@ export default function Dashboard() {
                             <Activity className="h-5 w-5 text-indigo-500" />
                             Recent Activity
                         </CardTitle>
-                        <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-muted-foreground hover:text-foreground"
+                            onClick={() => setRecentTake(20)}
+                            disabled={recentTake >= 20}
+                        >
                             View all <ArrowRight className="ml-1 h-3 w-3" />
                         </Button>
                     </CardHeader>

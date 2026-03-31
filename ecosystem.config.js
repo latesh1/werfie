@@ -19,7 +19,7 @@ module.exports = {
                 NODE_ENV: 'development',
                 PORT: 3001,
                 USER_SERVICE_PORT: 3002,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret",
                 NEXTAUTH_SECRET: "dev-secret"
             },
@@ -27,7 +27,7 @@ module.exports = {
                 NODE_ENV: 'production',
                 PORT: 3001,
                 USER_SERVICE_PORT: 3002,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret",
                 NEXTAUTH_SECRET: "dev-secret"
             }
@@ -75,13 +75,13 @@ module.exports = {
             env: {
                 NODE_ENV: 'development',
                 PORT: 3002,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret"
             },
             env_production: {
                 NODE_ENV: 'production',
                 PORT: 3002,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret"
             }
         },
@@ -103,14 +103,14 @@ module.exports = {
             env: {
                 NODE_ENV: 'development',
                 PORT: 3003,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret",
                 KAFKA_BROKER: "localhost:9093"
             },
             env_production: {
                 NODE_ENV: 'production',
                 PORT: 3003,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret"
             }
         },
@@ -131,13 +131,13 @@ module.exports = {
             env: {
                 NODE_ENV: 'development',
                 PORT: 3004,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret"
             },
             env_production: {
                 NODE_ENV: 'production',
                 PORT: 3004,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret"
             }
         },
@@ -158,13 +158,13 @@ module.exports = {
             env: {
                 NODE_ENV: 'development',
                 PORT: 3005,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 KAFKA_BROKER: "localhost:9092"
             },
             env_production: {
                 NODE_ENV: 'production',
                 PORT: 3005,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 KAFKA_BROKER: "localhost:9092"
             }
         },
@@ -212,14 +212,14 @@ module.exports = {
             env: {
                 NODE_ENV: 'development',
                 PORT: 3019,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret",
                 KAFKA_BROKER: "localhost:9092"
             },
             env_production: {
                 NODE_ENV: 'production',
                 PORT: 3019,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret",
                 KAFKA_BROKER: "localhost:9092"
             }
@@ -242,13 +242,13 @@ module.exports = {
             env: {
                 NODE_ENV: 'development',
                 PORT: 3014,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret"
             },
             env_production: {
                 NODE_ENV: 'production',
                 PORT: 3014,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret"
             }
         },
@@ -270,14 +270,49 @@ module.exports = {
             env: {
                 NODE_ENV: 'development',
                 PORT: 3009,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret"
             },
             env_production: {
                 NODE_ENV: 'production',
                 PORT: 3009,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret"
+            }
+        },
+        {
+            name: 'spaces-service',
+            cwd: './apps/services/spaces-service',
+            script: 'src/index.js',
+            interpreter: 'node',
+            instances: 1,
+            exec_mode: 'fork',
+            windowsHide: true,
+            autorestart: true,
+            watch: false,
+            max_memory_restart: '500M',
+            error_file: './logs/spaces-service-error.log',
+            out_file: './logs/spaces-service-out.log',
+            log_date_format: 'YYYY-MM-DD HH:mm:ss',
+            env: {
+                NODE_ENV: 'development',
+                PORT: 3015,
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
+                JWT_SECRET: "dev-secret",
+                LIVEKIT_API_KEY: "devkey",
+                LIVEKIT_API_SECRET: "devsecret_must_be_at_least_32_chars_long_ok",
+                LIVEKIT_WS_URL: "ws://localhost:7880",
+                LIVEKIT_HOST: "http://localhost:7880"
+            },
+            env_production: {
+                NODE_ENV: 'production',
+                PORT: 3015,
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
+                JWT_SECRET: "dev-secret",
+                LIVEKIT_API_KEY: "devkey",
+                LIVEKIT_API_SECRET: "devsecret_must_be_at_least_32_chars_long_ok",
+                LIVEKIT_WS_URL: "ws://localhost:7880",
+                LIVEKIT_HOST: "http://localhost:7880"
             }
         },
         {
@@ -297,13 +332,13 @@ module.exports = {
             env: {
                 NODE_ENV: 'development',
                 PORT: 3010,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret"
             },
             env_production: {
                 NODE_ENV: 'production',
                 PORT: 3010,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret"
             }
         },
@@ -324,13 +359,13 @@ module.exports = {
             env: {
                 NODE_ENV: 'development',
                 PORT: 3011,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret"
             },
             env_production: {
                 NODE_ENV: 'production',
                 PORT: 3011,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret"
             }
         },
@@ -350,7 +385,7 @@ module.exports = {
             env: {
                 NODE_ENV: 'development',
                 // Leave VITE_API_URL unset so API uses same-origin (relative URLs).
-                // Vite proxy forwards /api to gateway; works when accessing via IP (e.g. 192.168.1.37:5173).
+                // Vite proxy forwards /api to gateway; works when accessing via IP (e.g. 192.168.1.103:5173).
                 // VITE_API_URL: 'http://localhost:3001' breaks access from other devices (their localhost != dev machine).
             }
         },
@@ -389,7 +424,7 @@ module.exports = {
             env: {
                 NODE_ENV: 'development',
                 PORT: 3012,
-                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone",
+                DATABASE_URL: "postgresql://postgres:aspire@localhost:5432/xclone?options=-c%20search_path=legacy,public",
                 JWT_SECRET: "dev-secret"
             }
         }

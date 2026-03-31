@@ -11,7 +11,7 @@ services:
       POSTGRES_PASSWORD: xclone_dev_password
       POSTGRES_DB: xclone_db
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -173,23 +173,22 @@ services:
         limits:
           memory: 512M
 
-  # Media Service (Express)
-  media-service:
-    build:
-      context: ./apps/services/media
-      dockerfile: Dockerfile
-    container_name: xclone-media-service
-    restart: always
-    environment:
-      PORT: 3008
-    ports:
-      - "3008:3008"
-    volumes:
-      - media_data:/app/uploads
-    deploy:
-      resources:
-        limits:
-          memory: 256M
+#  media-service:
+#    build:
+#      context: ./apps/services/media
+#      dockerfile: Dockerfile
+#    container_name: xclone-media-service
+#    restart: always
+#    environment:
+#      PORT: 3008
+#    ports:
+#      - "3008:3008"
+#    volumes:
+#      - media_data:/app/uploads
+#    deploy:
+#      resources:
+#        limits:
+#          memory: 256M
 
   # Analytics Service
   analytics-service:

@@ -6,8 +6,16 @@ require('dotenv').config();
 const spacesRoutes = require('./routes/spaces');
 
 const app = express();
-const PORT = 3015; // Force 3015 instead of process.env.PORT which gets overridden by pm2
+const PORT = 3015;
 
+const rateLimit = require('express-rate-limit');
+const limiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 100,
+    message: { error: 'Too many requests from this IP, please try again after 15 minutes' }
+});
+
+app.use(limiter);
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
 

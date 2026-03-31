@@ -111,11 +111,20 @@ export class TimelineService {
         const followingIds = following.map(f => f.followingId)
         followingIds.push(userId) // Include self
 
-        // Get latest posts from these users
+        let whereClause = {
+            userId: { in: followingIds }
+        };
+
+        // If user follows very few people, let's also show general recent activity
+        // this allows showing the huge legacy data even to new users like Bob
+        if (followingIds.length <= 5) {
+            console.log(`Global fetch: User ${userId} follows few people, including all posts in warmup`)
+            whereClause = {}; // Global most recent posts
+        }
+
+        // Get latest posts
         const posts = await prisma.post.findMany({
-            where: {
-                userId: { in: followingIds }
-            },
+            where: whereClause,
             orderBy: { createdAt: 'desc' },
             take: 100,
             select: { id: true, createdAt: true }

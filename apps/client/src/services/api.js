@@ -285,8 +285,8 @@ export const postService = {
     },
 
     // Get following feed
-    getFollowingPosts: async () => {
-        const { data } = await api.get('/api/posts/following')
+    getFollowingPosts: async (params = {}) => {
+        const { data } = await api.get('/api/posts/following', { params })
         return data
     },
 }

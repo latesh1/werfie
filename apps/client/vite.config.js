@@ -11,26 +11,26 @@ export default defineConfig({
     },
   },
   server: {
-    host: true,
+    host: 'localhost',
     port: 5173,
-    allowedHosts: ['werfie.ai', 'localhost', '127.0.0.1', '.werfie.ai', '192.168.1.37', '192.168.1.108', '192.168.1.107', '192.168.1.8'],
+    allowedHosts: ['werfie.ai', 'localhost', '127.0.0.1', '.werfie.ai', '192.168.1.103', '192.168.1.103', '192.168.1.103', '192.168.1.103', '192.168.1.103'],
     proxy: {
       '/api/spaces': {
-        target: 'http://localhost:3015',
+        target: 'http://127.0.0.1:3015',
         changeOrigin: true,
         ws: true,
       },
       '/api': {
-        target: 'http://localhost:3001',
+        target: 'http://127.0.0.1:3001',
         changeOrigin: true,
         ws: true,
       },
       '/uploads': {
-        target: 'http://localhost:3001',
+        target: 'http://127.0.0.1:3001',
         changeOrigin: true,
       },
       '/feed': {
-        target: 'http://localhost:3001',
+        target: 'http://127.0.0.1:3001',
         changeOrigin: true,
         ws: true,
       },

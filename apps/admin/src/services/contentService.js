@@ -35,9 +35,9 @@ export const hidePost = async (postId) => {
     }
 };
 
-export const getReports = async () => {
+export const getReports = async (params = {}) => {
     try {
-        const response = await api.get('/admin/reports');
+        const response = await api.get('/admin/reports', { params });
         return response.data;
     } catch (error) {
         console.error('Error fetching reports:', error);
@@ -52,5 +52,55 @@ export const updateReportStatus = async (reportId, status) => {
     } catch (error) {
         console.error('Error updating report status:', error);
         return { success: false };
+    }
+};
+
+export const banUserAndHidePosts = async (userId) => {
+    try {
+        const response = await api.post(`/admin/users/${userId}/ban`);
+        return response.data;
+    } catch (error) {
+        console.error('Error banning user:', error);
+        throw error;
+    }
+};
+
+export const banUser = async (userId, days) => {
+    try {
+        const response = await api.post(`/admin/users/${userId}/ban`, { days });
+        return response.data;
+    } catch (error) {
+        console.error('Error temporarily banning user:', error);
+        throw error;
+    }
+};
+
+export const deleteUser = async (userId) => {
+    try {
+        const response = await api.delete(`/admin/users/${userId}`);
+        return response.data;
+    } catch (error) {
+        console.error('Error deleting user:', error);
+        throw error;
+    }
+};
+
+export const getAppeals = async (params = {}) => {
+    try {
+        const response = await api.get('/admin/appeals', { params });
+        return response.data;
+    } catch (error) {
+        console.error('Error fetching appeals:', error);
+        return [];
+    }
+};
+
+export const updateAppealStatus = async (appealId, status) => {
+    try {
+        const response = await api.patch(`/admin/appeals/${appealId}`, { status });
+        return response.data;
+    } catch (error) {
+        console.error('Error updating appeal status:', error);
+        throw error;
     }
 };

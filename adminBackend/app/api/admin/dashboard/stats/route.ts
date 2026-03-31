@@ -16,15 +16,47 @@ export async function GET() {
         try {
             redisClient = createClient({ url: REDIS_URL });
             await redisClient.connect();
+            // Some local Redis setups require AUTH even though connect succeeds.
+            // If any command errors (e.g. NOAUTH), disable Redis and fall back to DB.
+            try {
+                await redisClient.ping();
+            } catch (e) {
+                console.warn('Redis ping failed (auth/config?), falling back to database');
+                try { await redisClient.disconnect(); } catch {}
+                redisClient = null;
+            }
         } catch (e) {
             console.warn('Redis connection failed for dashboard stats, falling back to database');
             redisClient = null;
         }
 
+        const safeRedisGet = async (key: string) => {
+            if (!redisClient) return null;
+            try {
+                return await redisClient.get(key);
+            } catch (e: any) {
+                console.warn(`Redis get failed for ${key}, falling back to database`);
+                try { await redisClient.disconnect(); } catch {}
+                redisClient = null;
+                return null;
+            }
+        };
+
+        const safeRedisSet = async (key: string, value: string, exSeconds: number) => {
+            if (!redisClient) return;
+            try {
+                await redisClient.set(key, value, { EX: exSeconds });
+            } catch (e: any) {
+                console.warn(`Redis set failed for ${key}, continuing without cache`);
+                try { await redisClient.disconnect(); } catch {}
+                redisClient = null;
+            }
+        };
+
         // 1. Total Users (Including legacy users)
         let displayTotalUsers;
         if (redisClient) {
-            const cachedTotal = await redisClient.get('stats:total_users_combined');
+            const cachedTotal = await safeRedisGet('stats:total_users_combined');
             if (cachedTotal) displayTotalUsers = parseInt(cachedTotal);
         }
 
@@ -39,7 +71,7 @@ export async function GET() {
                 ` as any[];
                 displayTotalUsers = result[0]?.total || 0;
                 
-                if (redisClient) await redisClient.set('stats:total_users_combined', displayTotalUsers.toString(), { EX: 300 });
+                await safeRedisSet('stats:total_users_combined', displayTotalUsers.toString(), 300);
             } catch (e) {
                 console.error("Error fetching combined user count:", e);
                 displayTotalUsers = await prisma.user.count(); // Fallback
@@ -66,7 +98,7 @@ export async function GET() {
         // 2. Daily Active Users (DAU)
         let displayDau;
         if (redisClient) {
-            const cachedDau = await redisClient.get('stats:dau');
+            const cachedDau = await safeRedisGet('stats:dau');
             if (cachedDau) displayDau = parseInt(cachedDau);
         }
 
@@ -74,7 +106,7 @@ export async function GET() {
             displayDau = await prisma.user.count({
                 where: { lastActiveAt: { gte: twentyFourHoursAgo } }
             });
-            if (redisClient) await redisClient.set('stats:dau', displayDau.toString(), { EX: 300 });
+            await safeRedisSet('stats:dau', displayDau.toString(), 300);
         }
         
         const dauLastMonth = await prisma.user.count({
@@ -102,7 +134,7 @@ export async function GET() {
         // 5. Weekly Revenue (Redis cached)
         let totalRevenueSum;
         if (redisClient) {
-            const cachedRev = await redisClient.get('stats:weekly_revenue');
+            const cachedRev = await safeRedisGet('stats:weekly_revenue');
             if (cachedRev) totalRevenueSum = parseFloat(cachedRev);
         }
 
@@ -116,7 +148,7 @@ export async function GET() {
                     _sum: { amount: true }
                 });
                 totalRevenueSum = weeklyRevenue._sum.amount || 0;
-                if (redisClient) await redisClient.set('stats:weekly_revenue', totalRevenueSum.toString(), { EX: 3600 });
+                await safeRedisSet('stats:weekly_revenue', totalRevenueSum.toString(), 3600);
             } catch (e) {
                 totalRevenueSum = 0;
             }
